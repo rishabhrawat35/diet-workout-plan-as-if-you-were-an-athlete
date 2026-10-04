@@ -1,0 +1,62 @@
+{
+ "name": "Example D \u2014 72, woman, first time in a gym",
+ "sex": "f",
+ "age": 72,
+ "kg": 58.0,
+ "cm": 155.0,
+ "waist_cm": 88.0,
+ "sleep_h": 7.0,
+ "training_age_yrs": 0,
+ "detrained": true,
+ "medically_cleared": true,
+ "job": "desk",
+ "steps": 5000,
+ "days": 3,
+ "minutes": 45,
+ "gym_traffic": "empty",
+ "equipment": [
+  "adjustable bench",
+  "chest press machine",
+  "leg press",
+  "leg extension machine",
+  "leg curl machine",
+  "calf machine",
+  "cable stack",
+  "dumbbells",
+  ""
+ ],
+ "injuries": [
+  "knee osteoarthritis"
+ ],
+ "goals": [
+  {
+   "want": "strength",
+   "of": "leg press"
+  }
+ ],
+ "ambient_c": 23,
+ "storage": "insulated_gelpack",
+ "hold_hours": 6,
+ "protein_sources": [
+  "egg",
+  "dairy",
+  "legume"
+ ],
+ "cooking_fat": "typical_home",
+ "eating_occasions": 4,
+ "pregnant": false,
+ "postpartum_weeks": false,
+ "menstrual_status": "postmenopausal",
+ "activities": [
+  {
+   "do": "walking, hills",
+   "minutes": 30,
+   "times": 3
+  },
+  {
+   "do": "yoga",
+   "minutes": 40,
+   "times": 2
+  }
+ ]
+}

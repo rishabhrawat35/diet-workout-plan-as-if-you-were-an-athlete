@@ -1,0 +1,53 @@
+{
+ "name": "Example E \u2014 68, man, returning after years off",
+ "sex": "m",
+ "age": 68,
+ "kg": 74.0,
+ "cm": 170.0,
+ "waist_cm": 99.0,
+ "sleep_h": 6.5,
+ "training_age_yrs": 1,
+ "detrained": true,
+ "medically_cleared": true,
+ "chest_tissue_unassessed": true,
+ "job": "desk",
+ "steps": 7000,
+ "days": 4,
+ "minutes": 50,
+ "gym_traffic": "shared",
+ "equipment": [
+  "adjustable bench",
+  "chest press machine",
+  "leg press",
+  "leg extension machine",
+  "leg curl machine",
+  "calf machine",
+  "cable stack",
+  "dumbbells",
+  ""
+ ],
+ "injuries": [
+  "lumbar disc redacted, currently pain-free",
+  "hypertension on amlodipine"
+ ],
+ "goals": [
+  {
+   "want": "fat_loss"
+  },
+  {
+   "want": "size",
+   "of": "glutes"
+  }
+ ],
+ "ambient_c": 23,
+ "storage": "insulated_gelpack",
+ "hold_hours": 6,
+ "protein_sources": [
+  "egg",
+  "dairy",
+  "legume"
+ ],
+ "cooking_fat": "typical_home",
+ "eating_occasions": 5,
+ "activities": []
+}

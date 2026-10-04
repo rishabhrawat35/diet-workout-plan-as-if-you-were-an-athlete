@@ -52,5 +52,17 @@
   "legume"
  ],
  "cooking_fat": "typical_home",
- "eating_occasions": 6
+ "eating_occasions": 6,
+ "activities": [
+  {
+   "do": "swimming, moderate",
+   "minutes": 30,
+   "times": 2
+  },
+  {
+   "do": "walking, brisk",
+   "minutes": 40,
+   "times": 5
+  }
+ ]
 }
