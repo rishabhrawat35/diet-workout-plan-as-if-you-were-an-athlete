@@ -1,5 +1,5 @@
 {
- "_note": "Region and preference live here, never in the code. `per` is the macro vector for ONE `unit`: [kcal, protein_g, fat_g, carb_g, fibre_g]. A quantity is never part of a name -- that is what produced '3 x egg white 1' in an earlier version. `made_of` lists what goes into a composite dish so the reader can rebuild or swap it. `unit_plural` overrides the unit's plural; `name_plural` is only set where the food name itself pluralises, because most do not (sabji, dal, curd, paneer).",
+ "_note": "Region and preference live here, never in the code. `per` is the macro vector for ONE `unit`: [kcal, protein_g, fat_g, carb_g, fibre_g]. A quantity is never part of a name -- that is what produced '3 x egg white 1' in an earlier version. `made_of` lists what goes into a composite dish so the reader can rebuild or swap it. `supplement: true` marks a food that is also a supplement, so the supplements table has to name it and is dosed from the meals. `unit_plural` overrides the unit's plural; `name_plural` is only set where the food name itself pluralises, because most do not (sabji, dal, curd, paneer).",
  "black coffee": {
   "unit": "cup",
   "per": [
@@ -345,6 +345,7 @@
   "tags": [
    "dairy"
   ],
-  "made_of": "30 g whey isolate in 300 ml water"
+  "supplement": true,
+    "made_of": "30 g whey isolate in 300 ml water"
  }
 }

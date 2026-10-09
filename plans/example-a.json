@@ -322,8 +322,8 @@
   },
   {
    "item": "Whey protein",
-   "dose": "1 scoop",
-   "when": "Straight after training"
+   "when": "Straight after training",
+   "food": "whey in water"
   },
   {
    "item": "Fish oil",
@@ -343,11 +343,11 @@
   ],
   [
    "whey in water",
-   2
+   1
   ],
   [
    "boiled egg",
-   6
+   9
   ],
   [
    "roasted chana",

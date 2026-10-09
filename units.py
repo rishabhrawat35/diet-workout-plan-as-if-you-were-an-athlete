@@ -127,3 +127,16 @@ def with_composition(name, qty, food):
     if food.get("unit") != "serving" or not made:
         return said
     return f"{said} ({made})"
+
+
+def dose(q, food):
+    """The quantity alone, for a column that already names the thing.
+
+    The supplements table says what the item is in its own column, so the dose
+    beside it does not repeat the food name: "1.2 scoops", not "1.2 scoops whey
+    in water".
+    """
+    unit = food["unit"]
+    if unit in MEASURED:
+        return f"{number(q)} {unit}"
+    return f"{number(q)} {plural(food, unit, q)}"

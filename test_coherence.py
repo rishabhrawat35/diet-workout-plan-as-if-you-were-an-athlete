@@ -1,0 +1,166 @@
+"""
+The supplements table against the meals.
+
+This check has been written three times. The first two could not fail. The
+first required one food name to contain the other and was asked to pair "whey
+in water" with "whey protein". The second matched on a shared distinctive word
+and went silent the moment the row was renamed "Protein powder", because both
+of those words were on the too-common list and the row had no distinctive word
+left. A document then went out stating three different whey doses.
+
+So every test here is a planted contradiction that must be reported, and the
+last one is the renaming that killed version two.
+
+    python3 -m unittest test_coherence -v
+"""
+import copy, os, unittest
+import audit, coherence
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(name):
+    return audit.load(os.path.join(HERE, name))
+
+
+FOODS = {k: v for k, v in
+         _load("data/foods-india-egg-dairy.json").items() if k[0] != "_"}
+PLAN = _load("plans/example-a.json")
+
+
+def _with_supplement_food(plan):
+    """A plan that serves a supplement food and declares it, whatever the
+    shipped example plans happen to contain."""
+    pl = copy.deepcopy(plan)
+    food = next(n for n, f in FOODS.items() if f.get("supplement"))
+    slot = next(iter(pl["day"]))
+    pl["day"][slot] = [i for i in pl["day"][slot] if i[0] != food] + [[food, 1]]
+    slot_r = next(iter(pl["day_rest"]))
+    pl["day_rest"][slot_r] = ([i for i in pl["day_rest"][slot_r] if i[0] != food]
+                              + [[food, 1]])
+    pl["floor_day"] = [i for i in pl.get("floor_day", []) if i[0] != food] + [[food, 1]]
+    pl["supplements"] = [s for s in pl.get("supplements", [])
+                         if not _names(s, food)]
+    pl["supplements"].append({"item": "Protein powder", "food": food,
+                              "when": "After training"})
+    return pl, food
+
+
+def _names(s, food):
+    return s.get("food") == food
+
+
+class Supplements(unittest.TestCase):
+
+    def setUp(self):
+        self.plan, self.food = _with_supplement_food(PLAN)
+
+    def problems(self, plan):
+        return coherence.supplement_problems(plan, FOODS)
+
+    def test_the_consistent_plan_is_accepted(self):
+        self.assertEqual(self.problems(self.plan), [])
+
+    def test_the_floor_day_disagreeing_is_reported(self):
+        """The failure that shipped. The check read `day` and `day_rest` and
+        not the floor day, which is printed in the same document."""
+        pl = copy.deepcopy(self.plan)
+        for i in pl["floor_day"]:
+            if i[0] == self.food:
+                i[1] = 2
+        self.assertTrue(self.problems(pl))
+
+    def test_the_two_days_disagreeing_is_reported(self):
+        pl = copy.deepcopy(self.plan)
+        slot = next(iter(pl["day_rest"]))
+        for i in pl["day_rest"][slot]:
+            if i[0] == self.food:
+                i[1] = 1.5
+        self.assertTrue(self.problems(pl))
+
+    def test_a_hand_written_dose_beside_a_named_food_is_reported(self):
+        """Two sources for one number is the whole defect, so declaring a food
+        and also writing a dose is refused rather than silently preferred."""
+        pl = copy.deepcopy(self.plan)
+        for s in pl["supplements"]:
+            if s.get("food"):
+                s["dose"] = "1 scoop"
+        self.assertTrue(self.problems(pl))
+
+    def test_a_supplement_served_with_no_row_is_reported(self):
+        pl = copy.deepcopy(self.plan)
+        pl["supplements"] = [s for s in pl["supplements"] if not s.get("food")]
+        self.assertTrue(self.problems(pl))
+
+    def test_two_rows_for_one_food_is_reported(self):
+        pl = copy.deepcopy(self.plan)
+        pl["supplements"].append({"item": "Whey", "food": self.food,
+                                  "when": "After training"})
+        self.assertTrue(self.problems(pl))
+
+    def test_a_row_naming_a_food_that_does_not_exist_is_reported(self):
+        pl = copy.deepcopy(self.plan)
+        for s in pl["supplements"]:
+            if s.get("food"):
+                s["food"] = "whey protein"
+        self.assertTrue(self.problems(pl))
+
+    def test_renaming_the_row_changes_nothing(self):
+        """Version two died here. The link is the `food` key, so the wording of
+        the row is free to change and the check still sees the pair."""
+        pl = copy.deepcopy(self.plan)
+        for s in pl["supplements"]:
+            if s.get("food"):
+                s["item"] = "Daily shake"
+        self.assertEqual(self.problems(pl), [])
+        for i in pl["floor_day"]:
+            if i[0] == self.food:
+                i[1] = 2
+        self.assertTrue(self.problems(pl),
+                        "the check must still fire after the row is renamed")
+
+
+class PrintedDose(unittest.TestCase):
+
+    def test_the_dose_comes_from_the_meals(self):
+        plan, food = _with_supplement_food(PLAN)
+        row = next(s for s in plan["supplements"] if s.get("food"))
+        self.assertEqual(coherence.supplement_dose(plan, FOODS, row),
+                         coherence.units.dose(1, FOODS[food]))
+
+    def test_the_dose_does_not_repeat_the_food_name(self):
+        """The Item column already says what it is."""
+        plan, food = _with_supplement_food(PLAN)
+        row = next(s for s in plan["supplements"] if s.get("food"))
+        self.assertNotIn(food, coherence.supplement_dose(plan, FOODS, row))
+
+    def test_a_row_without_a_food_keeps_its_own_dose(self):
+        plan, _ = _with_supplement_food(PLAN)
+        row = {"item": "Creatine monohydrate", "dose": "5 g", "when": "x"}
+        self.assertIsNone(coherence.supplement_dose(plan, FOODS, row))
+
+
+class EveryServing(unittest.TestCase):
+
+    def test_it_reaches_the_floor_day(self):
+        """The flattener is what stops a new check from missing a day by
+        forgetting its key, so it is tested directly."""
+        plan, food = _with_supplement_food(PLAN)
+        labels = {lbl for lbl, _, _, _ in coherence._every_serving(plan)}
+        self.assertEqual(labels, {"training day", "rest day", "floor day"})
+
+    def test_it_covers_every_day_key_the_render_prints(self):
+        plan, _ = _with_supplement_food(PLAN)
+        seen = {(lbl, n, q) for lbl, _, n, q in coherence._every_serving(plan)}
+        want = set()
+        for lbl, key in (("training day", "day"), ("rest day", "day_rest")):
+            for items in plan[key].values():
+                for n, q in items:
+                    want.add((lbl, n, q))
+        for n, q in plan["floor_day"]:
+            want.add(("floor day", n, q))
+        self.assertEqual(seen, want)
+
+
+if __name__ == "__main__":
+    unittest.main()

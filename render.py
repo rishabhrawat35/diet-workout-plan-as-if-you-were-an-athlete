@@ -15,7 +15,7 @@ Reasoning, evidence and standing answers go to the appendix, so the body stays
 something you can print and work from.
 """
 import json, sys
-import physio, blocks, myths, contract, units, ledger
+import physio, blocks, myths, contract, units, ledger, coherence
 from audit import load, run, food_totals
 
 
@@ -163,7 +163,10 @@ def render(p, plan, foods, lib, ACTS=None):
     w("| Item | Dose | When |")
     w("|---|---|---|")
     for s_ in plan["supplements"]:
-        w(f"| {s_['item']} | {s_['dose']} | {s_['when']} |")
+        # A row that names a food is dosed from the meals, not from prose, so
+        # the table and the plan cannot state different amounts.
+        dose = coherence.supplement_dose(plan, foods, s_) or s_.get("dose")
+        w(f"| {s_['item']} | {dose} | {s_['when']} |")
     w("")
 
     mark("blocks")

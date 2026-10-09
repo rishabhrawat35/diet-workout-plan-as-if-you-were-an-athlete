@@ -63,3 +63,53 @@ Found while fixing, not in the original list:
 | "Stop the deficit at 89.0 cm" | `:g` format |
 | A moved food read as a deletion plus an addition | `rest_day_diff` detects moves |
 | Rest day lost 20 g of protein when the whey was dropped | The scoop moves to 17:00 instead |
+
+## The supplements table, which three versions of one check could not police
+
+The supplements table was hand-written prose and the meals were data. Nothing
+compared them, and a document went out stating three different doses of the
+same thing: 2 scoops in one meal slot, 1.2 scoops in another, 1 scoop in the
+supplements table. A reader checking one against the other finds the plan
+contradicting itself with no way to know which is right, and stops trusting
+every other number on the page.
+
+Three attempts, two of which could not fail:
+
+| Version | Rule | How it failed |
+|---|---|---|
+| 1 | One food name must contain the other | "whey in water" against "whey protein": neither contains the other, on the exact pair it was written for |
+| 2 | The names must share a distinctive word | The row was renamed "Protein powder". Both words were on the too-common list, so the row had no distinctive word left and matched nothing. The check went silent without failing. |
+| 3 | The food declares `supplement: true`, the row declares `food`, the dose is printed from the meals | — |
+
+Version 2 is the worse failure. Version 1 reported nothing and the pair was
+visibly unmatched; version 2 worked, was proven to work, and was then disabled
+by an edit to the prose it was checking. A check that depends on the wording of
+the thing it is checking is not a check.
+
+Version 3 removes the comparison instead of improving it. The dose in the
+supplements table is rendered from the quantity the meals give, so there is no
+second copy to disagree. What remains to be checked is structural and cannot be
+reworded away:
+
+| Check | Fires when |
+|---|---|
+| The food is served and no row names it | A supplement is dosed in the meals and missing from the table |
+| A row names a food that does not exist | The link is a typo |
+| A row names a food no day serves | The dose has nothing to come from |
+| A row names a food and writes its own dose | Two sources for one number |
+| Two rows name one food | Two doses in the table |
+| The days serve different amounts | There is no single dose to print |
+
+Also found by it: the same contradiction in `plans/example-a.json`, the public
+example. Its floor day said 2 scoops against 1 scoop everywhere else. The
+defect was never personal to one plan.
+
+Third thing the check found: `coherence._every_serving` now flattens every day
+in a plan, the floor day included. Version 2 read `day` and `day_rest` only, so
+the floor day printed at the bottom of the same document was never compared
+with anything.
+
+This is the fourth check in this project deleted or rewritten for being unable
+to fail, after `blocks.problems`, the vacuous monotonicity test, and
+`strength_goals` with no caller. The pattern is the same every time: the check
+was written, it passed, and nobody asked what would make it fail.

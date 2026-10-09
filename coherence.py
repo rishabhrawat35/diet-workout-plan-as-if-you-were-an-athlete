@@ -13,6 +13,7 @@ categories and equipment. This file knows the shapes only.
 """
 
 import re
+import units
 
 # ============================================================ MEALS
 
@@ -210,6 +211,111 @@ def _top_rep(reps):
     """The largest plain number in a rep string. None if there is not one."""
     nums = [int(x) for x in re.findall(r"\d+", str(reps))]
     return max(nums) if nums else None
+
+
+def supplement_problems(plan, foods):
+    """A supplement that is also a food is served once and printed once.
+
+    The supplements table used to be hand-written prose while the meals were
+    data, and nothing compared them, so a plan printed "2 scoops whey in
+    water" at 08:00 and "Whey protein, 1 scoop" in the supplements table of
+    the same document. A reader checking one against the other found the plan
+    contradicting itself with no way to know which was right.
+
+    Two earlier versions of this check tried to pair the prose row with the
+    food by name. The first required one name to contain the other, and failed
+    on the exact pair it was written for -- "whey in water" against "whey
+    protein". The second matched on a shared distinctive word, and died
+    silently when the row was renamed "Protein powder": both of those words
+    were on the too-common list, so the row had no distinctive word left and
+    matched nothing. A check that depends on the wording of the thing it is
+    checking is not a check.
+
+    So the link is declared, not guessed. A food that is a supplement says so
+    (`"supplement": true`), a supplements row names the food it is
+    (`"food": "whey in water"`), and the dose is printed from the quantity the
+    meals actually give. A disagreement is no longer caught after the fact; it
+    has nowhere to live.
+    """
+    out = []
+    served = {}
+    for label, slot, n, q in _every_serving(plan):
+        if n in foods and foods[n].get("supplement"):
+            served.setdefault(n, []).append((label, slot, q))
+
+    declared = {}
+    for s in plan.get("supplements", []):
+        f = s.get("food")
+        if not f:
+            continue
+        declared.setdefault(f, []).append(s)
+        if f not in foods:
+            out.append(("coherence", f"The supplements table says {s['item']} "
+                                     f"is the food {f!r}, and there is no such "
+                                     f"food."))
+        elif f not in served:
+            out.append(("coherence", f"The supplements table says {s['item']} "
+                                     f"is {f!r}, and no day of the plan serves "
+                                     f"it. The dose has nothing to come from."))
+        if "dose" in s:
+            out.append(("coherence", f"The supplements row {s['item']} names a "
+                                     f"food and also writes its own dose. The "
+                                     f"dose is printed from what the meals "
+                                     f"give; a second copy can only disagree "
+                                     f"with it."))
+
+    for n, uses in served.items():
+        rows = declared.get(n, [])
+        if not rows:
+            out.append(("coherence", f"The plan serves {n!r}, which is a "
+                                     f"supplement, and no supplements row "
+                                     f"names it. It is dosed in the meals and "
+                                     f"absent from the table a reader checks."))
+        elif len(rows) > 1:
+            out.append(("coherence", f"{len(rows)} supplements rows name {n!r}: "
+                                     + ", ".join(r["item"] for r in rows)
+                                     + ". One food, one row."))
+        qs = {q for _, _, q in uses}
+        if len(qs) > 1:
+            out.append(("coherence", f"{n!r} is served in {len(qs)} different "
+                                     f"amounts -- "
+                                     + "; ".join(f"{units.amount(n, q, foods[n])} "
+                                                f"on the {lb} at {sl}"
+                                                for lb, sl, q in uses)
+                                     + ". The supplements table can print one "
+                                       "dose, so the plan has to state one."))
+    return out
+
+
+def supplement_dose(plan, foods, row):
+    """The dose to print for a supplements row, or None if it writes its own.
+
+    Taken from the meals, so the table and the meals cannot drift apart.
+    """
+    f = row.get("food")
+    if not f:
+        return None
+    for _, _, n, q in _every_serving(plan):
+        if n == f:
+            return units.dose(q, foods[n])
+    return None
+
+
+def _every_serving(plan):
+    """(day label, slot label, food, quantity) for every serving in the plan.
+
+    Slot-keyed days and the flat floor day are both flattened here, so a check
+    written against this sees all of them and cannot miss one by forgetting a
+    key. An earlier version of supplement_problems read only `day` and
+    `day_rest`, and the floor day at the bottom of the same document went out
+    saying a different dose.
+    """
+    for label, key in (("training day", "day"), ("rest day", "day_rest")):
+        for slot, items in (plan.get(key) or {}).items():
+            for n, q in items:
+                yield label, slot, n, q
+    for n, q in (plan.get("floor_day") or []):
+        yield "floor day", "the floor day", n, q
 
 
 def source_problems(day, foods, allowed):

@@ -280,8 +280,8 @@
   },
   {
    "item": "Whey protein",
-   "dose": "1 scoop",
-   "when": "Straight after training"
+   "when": "Straight after training",
+   "food": "whey in water"
   },
   {
    "item": "Fish oil",
