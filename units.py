@@ -111,20 +111,19 @@ def join_words(items):
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
-# A composite dish whose name hides its contents. "1 serving egg bhurji" is
-# not an instruction anyone can follow; "1 serving egg bhurji (3 whole eggs,
-# 1 tsp oil, onion and tomato)" is. A food whose made_of only restates its own
-# name adds nothing, so it is left bare.
+# "1 serving" is the only unit in this file that does not say how much.
+# A gram, a katori, a roti, an egg white, a millilitre are all self-evident;
+# a serving of egg bhurji could be two eggs or five. So the composition is
+# printed for a serving and for nothing else.
+#
+# The first version tried to be clever and printed it for every food with a
+# made_of, which produced "2 egg whites (boiled or scrambled, yolk discarded)"
+# and "1 bowl salad (cucumber, tomato, onion, lemon, no oil)". The reader
+# already knows what an egg white is. Padding every row buries the one row
+# that needed it.
 def with_composition(name, qty, food):
     said = amount(name, qty, food)
     made = (food.get("made_of") or "").strip()
-    if not made:
-        return said
-    # Suppress only when the description adds nothing to the name. The first
-    # version tested whether the name appeared ANYWHERE in the description,
-    # which hid "full fat paneer, plain: raw cubes or warmed in a dry pan" --
-    # the one line that answered how to cook it.
-    rest = re.sub(r"\b" + re.escape(name) + r"\b", "", made, flags=re.I)
-    if len(re.sub(r"[^a-z0-9]", "", rest, flags=re.I)) < 6:
+    if food.get("unit") != "serving" or not made:
         return said
     return f"{said} ({made})"

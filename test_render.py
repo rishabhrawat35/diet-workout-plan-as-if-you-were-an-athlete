@@ -62,7 +62,7 @@ class FoodData(unittest.TestCase):
         self.assertTrue(coherence.check_composition(FOODS))
 
         planted = dict(FOODS)
-        planted["paneer"] = dict(FOODS["paneer"],
+        planted["raw paneer"] = dict(FOODS["raw paneer"],
                                  made_of="full fat paneer, pan tossed with 1 tsp oil")
         with self.assertRaises(ValueError) as e:
             coherence.check_composition(planted)
@@ -80,7 +80,7 @@ class Wording(unittest.TestCase):
         self.assertEqual(self.say("boiled egg", 6), "6 boiled eggs")
 
     def test_weights_read_as_weights(self):
-        self.assertEqual(self.say("paneer", 50), "50 g paneer")
+        self.assertEqual(self.say("raw paneer", 50), "50 g raw paneer")
         self.assertEqual(self.say("high-protein milk", 250), "250 ml high-protein milk")
 
     def test_fractions_are_fractions_not_decimals(self):
@@ -95,7 +95,7 @@ class Wording(unittest.TestCase):
         self.assertEqual(self.say("whey in water", 2), "2 scoops whey in water")
 
     def test_a_name_is_never_pluralised_unless_it_declares_a_plural(self):
-        for n in ("sabji", "dal", "curd", "paneer", "rice"):
+        for n in ("sabji", "dal", "curd", "raw paneer", "rice"):
             self.assertNotIn(n + "s", self.say(n, 2), f"{n} was pluralised")
 
     def test_nothing_renders_with_a_multiplier(self):

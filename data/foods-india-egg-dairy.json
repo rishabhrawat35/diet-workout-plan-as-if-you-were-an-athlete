@@ -220,7 +220,7 @@
   ],
   "made_of": "whole egg, boiled in the shell"
  },
- "paneer": {
+ "raw paneer": {
   "unit": "g",
   "per": [
    2.96,
@@ -238,7 +238,7 @@
    "dairy",
    "perishable"
   ],
-  "made_of": "full fat paneer, plain: raw cubes or warmed in a dry pan. No oil is counted here, so frying it adds calories this plan has not budgeted"
+  "made_of": "raw paneer, weighed before anything is done to it"
  },
  "curd": {
   "unit": "katori",
@@ -258,7 +258,7 @@
    "dairy",
    "perishable"
   ],
-  "made_of": "about 150 g set curd, full fat, plain and unsweetened"
+  "made_of": "about 150 g set curd, full fat"
  },
  "salad": {
   "unit": "bowl",
