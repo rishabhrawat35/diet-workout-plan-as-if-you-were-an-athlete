@@ -238,7 +238,7 @@
    "dairy",
    "perishable"
   ],
-  "made_of": "full fat paneer"
+  "made_of": "full fat paneer, plain: raw cubes or warmed in a dry pan. No oil is counted here, so frying it adds calories this plan has not budgeted"
  },
  "curd": {
   "unit": "katori",
@@ -258,7 +258,7 @@
    "dairy",
    "perishable"
   ],
-  "made_of": "about 150 g set curd, full fat"
+  "made_of": "about 150 g set curd, full fat, plain and unsweetened"
  },
  "salad": {
   "unit": "bowl",

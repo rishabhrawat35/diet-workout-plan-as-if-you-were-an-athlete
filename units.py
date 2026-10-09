@@ -12,6 +12,8 @@ what a katori is; it only knows which units are weights, which are containers,
 and which are the food itself.
 """
 
+import re
+
 # Units measured out rather than counted. "50 g paneer", not "50 paneer".
 MEASURED = {"g", "ml", "tsp", "tbsp"}
 
@@ -107,3 +109,22 @@ def join_words(items):
     if len(items) == 1:
         return items[0]
     return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+# A composite dish whose name hides its contents. "1 serving egg bhurji" is
+# not an instruction anyone can follow; "1 serving egg bhurji (3 whole eggs,
+# 1 tsp oil, onion and tomato)" is. A food whose made_of only restates its own
+# name adds nothing, so it is left bare.
+def with_composition(name, qty, food):
+    said = amount(name, qty, food)
+    made = (food.get("made_of") or "").strip()
+    if not made:
+        return said
+    # Suppress only when the description adds nothing to the name. The first
+    # version tested whether the name appeared ANYWHERE in the description,
+    # which hid "full fat paneer, plain: raw cubes or warmed in a dry pan" --
+    # the one line that answered how to cook it.
+    rest = re.sub(r"\b" + re.escape(name) + r"\b", "", made, flags=re.I)
+    if len(re.sub(r"[^a-z0-9]", "", rest, flags=re.I)) < 6:
+        return said
+    return f"{said} ({made})"

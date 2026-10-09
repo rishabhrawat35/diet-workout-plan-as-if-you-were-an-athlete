@@ -127,7 +127,12 @@ def render(p, plan, foods, lib, ACTS=None):
     w("| Time | Food |")
     w("|---|---|")
     for slot, items in plan["day"].items():
-        w(f"| {slot} | " + ", ".join(units.amount(n, q, foods[n]) for n, q in items) + " |")
+        # The composition goes in the body, not only the appendix. "1 serving
+        # egg bhurji" does not say how many eggs, and a reader standing in a
+        # kitchen cannot act on it. Rule 1 of this document: every instruction
+        # complete on its own, no shorthand, nothing to look up elsewhere.
+        w(f"| {slot} | " + ", ".join(units.with_composition(n, q, foods[n])
+                                     for n, q in items) + " |")
         # A naming convention the plan author has to know about, so it is
         # stated in SKILL.md step 3 rather than only living here. A plan whose
         # slots are named differently fails the contract with no hint why.
