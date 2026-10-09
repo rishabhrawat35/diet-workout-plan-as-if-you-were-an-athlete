@@ -83,6 +83,11 @@ class IntakeGate(unittest.TestCase):
         formula = P.tdee(p)
         self.assertGreater(formula, 2000)
         self.assertEqual(P.tdee(dict(p, measured_tdee_kcal=2183)), 2183.0)
+        # activity added since the measurement is added on top of it
+        acts = {"walking, hills": {"met": 6.0, "aerobic": True, "aggravates": []}}
+        q = dict(p, measured_tdee_kcal=2183,
+                 activities=[{"do": "walking, hills", "minutes": 30, "times": 7}])
+        self.assertGreater(P.tdee(q, acts), 2183.0)
         self.assertEqual(P.tdee(dict(p, measured_tdee_kcal=None)), formula)
         self.assertEqual(P.tdee(p), formula, "absent must leave the formula alone")
 

@@ -220,8 +220,12 @@ def render(p, plan, foods, lib, ACTS=None):
         w("|---|---|---|---|---|")
         for i, a in enumerate(acts, 1):
             lib = ACTS.get(a["do"], {})
-            one = {"activities": [a], "kg": p["kg"]}
-            if lib.get("in_steps"):
+            one = {"activities": [a], "kg": p["kg"],
+                   "measured_tdee_kcal": p.get("measured_tdee_kcal")}
+            # Must follow the same rule as physio.activity_kcal, or the
+            # document contradicts the number the audit used. It said
+            # "already counted" beside a walk the audit had priced at 212.
+            if lib.get("in_steps") and not p.get("measured_tdee_kcal"):
                 cost = "already counted in your step total"
             else:
                 kc = physio.activity_kcal(one, ACTS) if ACTS else 0

@@ -165,13 +165,18 @@ def tdee(p, acts=None):
     change by 7700 calories per kilogram. That number is worth more than
     anything computed here.
 
+    A measurement already contains everything the person was doing while it was
+    taken. So `activities` is always added on top, and when a measured figure is
+    present the list must hold only what has been ADDED since measuring. List
+    the walk you are starting, not the stairs you were already climbing. Add
+    something and the measurement is stale: re-measure after three weeks and
+    clear the list.
+
     `acts` is the activity library. It defaults to None so every existing
     caller keeps working and gets no activity contribution.
     """
-    measured = p.get("measured_tdee_kcal")
-    if measured:
-        return float(measured)
-    base = bmr(p) * activity_factor(p)
+    base = (float(p["measured_tdee_kcal"]) if p.get("measured_tdee_kcal")
+            else bmr(p) * activity_factor(p))
     return base + (activity_kcal(p, acts) if acts else 0.0)
 
 
@@ -458,10 +463,17 @@ def activity_kcal(p, acts):
     `met - 1` removes the resting metabolism already counted in BMR. `in_steps`
     keeps walking out, because the step count already prices it.
     """
+    # `in_steps` marks activity the daily step count already prices, so listing
+    # it would charge it twice -- but only while the step count is doing the
+    # pricing. Once a measured maintenance figure replaces the formula there is
+    # no step term, and the list holds only what was ADDED since measuring, so
+    # nothing is skipped. Without this, a 30 minute walk someone is starting
+    # today priced at zero, which is the opposite of the advice.
+    measured = bool(p.get("measured_tdee_kcal"))
     total = 0.0
     for a in p.get("activities", []) or []:
         lib = acts[a["do"]]
-        if lib.get("in_steps"):
+        if lib.get("in_steps") and not measured:
             continue
         total += (lib["met"] - 1) * 3.5 * p["kg"] / 200 * a["minutes"] * a["times"]
     return round(total / 7, 1)
