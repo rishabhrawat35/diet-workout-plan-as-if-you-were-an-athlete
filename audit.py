@@ -239,7 +239,14 @@ def run(p, plan, foods, lib, acts=None):
     # construction, so it could not fire: a sweep of 10,416 profiles raised
     # nothing. Those invariants are now asserted in test_physio.Blocks over the
     # same sweep, where a change to build is caught at test time instead.
-    cal = blocks.calendar(p, day_totals["training day"][0], t_)
+    # The calendar prints calories a reader compares against the day table, so
+    # it is built from the printed total, not the raw one. They differ by a
+    # calorie or two -- rounding each row then summing is not the same as
+    # summing then rounding -- and the document was showing 2128 in the
+    # calendar beside 2129 in the header.
+    cal = blocks.calendar(p, units.printed_totals(
+        [tuple(i) for its in days["training day"].values() for i in its],
+        foods)[0], t_)
 
     # ---- claims
     lines = ([e["name"] for exs in plan["week"].values() for e in exs]

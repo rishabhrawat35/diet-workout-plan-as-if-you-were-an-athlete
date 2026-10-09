@@ -293,7 +293,7 @@ def render(p, plan, foods, lib, ACTS=None):
     w("Recorded as the engine decided, not written afterwards. Each entry names "
       "the rule that made the call so you can go and read it.")
     w("")
-    for x in ledger.build(p, plan, tk, s["weekly"], s["in_deficit"], v):
+    for x in ledger.build(p, plan, tk, s["weekly"], s["in_deficit"], s["tdee"], v):
         if x.area == "Injuries":
             mark("contraindicated")
         if x.area == "Energy":
@@ -354,7 +354,7 @@ def render(p, plan, foods, lib, ACTS=None):
     w(f"- Activity multiplier {physio.activity_factor(p)}, built from a desk job, "
       f"{p['days']} training days and {p['steps']} steps a day.")
     w(f"- Total daily requirement {s['tdee']:.0f} calories. Eating "
-      f"{s['kcal']:.0f} is a deficit of {s['tdee']-s['kcal']:.0f} a day, which is "
+      f"{tk:.0f} is a deficit of {s['tdee']-tk:.0f} a day, which is "
       f"{s['loss']:.2f} kg a week against a cap of "
       f"{physio.max_weekly_loss_kg(p)} kg.")
     w(f"- Protein floor {pf} g and target {pt} g. In an energy deficit the "

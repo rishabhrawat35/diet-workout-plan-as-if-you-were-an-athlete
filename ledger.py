@@ -64,18 +64,26 @@ NARRATED = {
 }
 
 
-def build(p, plan, day_kcal, weekly_kcal, deficit, violations=()):
+def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
     """Every decision, in the order it shapes the plan."""
-    e, tdee = [], physio.tdee(p)
+    # tdee is passed in, not recomputed. Recomputing it here called
+    # physio.tdee(p) without the activity library, so the ledger said 2183
+    # while the same document's summary said 2346, and the two deficits it
+    # printed disagreed by 164 calories a day.
+    e = []
     add = lambda *a, **k: e.append(Entry(*a, **k))
 
     # ---------------------------------------------------------------- energy
     add("Energy", f"{day_kcal:.0f} calories on a training day",
-        f"Your requirement is {tdee:.0f} calories: a basal rate of "
-        f"{physio.bmr(p):.0f} multiplied by {physio.activity_factor(p)} for a "
-        f"{JOB_WORDS[p['job']]} job, {p['days']} training days and "
-        f"{p['steps']} steps a day. "
-        f"Eating {day_kcal:.0f} is a {tdee - day_kcal:.0f} calorie deficit, "
+        (f"Your requirement is {tdee:.0f} calories: {p['measured_tdee_kcal']:.0f} "
+         f"measured, plus what you do outside the gym. The formula is not used "
+         f"here."
+         if p.get("measured_tdee_kcal") else
+         f"Your requirement is {tdee:.0f} calories: a basal rate of "
+         f"{physio.bmr(p):.0f} multiplied by {physio.activity_factor(p)} for a "
+         f"{JOB_WORDS[p['job']]} job, {p['days']} training days and "
+         f"{p['steps']} steps a day.") +
+        f" Eating {day_kcal:.0f} is a {tdee - day_kcal:.0f} calorie deficit, "
         f"which is {(tdee - weekly_kcal) * 7 / 7700:.2f} kg a week across the "
         f"whole week.",
         f"Not lower. The cap is {physio.max_weekly_loss_kg(p)} kg a week, which "

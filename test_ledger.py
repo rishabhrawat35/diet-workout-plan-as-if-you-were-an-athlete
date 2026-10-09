@@ -56,7 +56,7 @@ class Coverage(unittest.TestCase):
 class Entries(unittest.TestCase):
 
     def setUp(self):
-        self.e = ledger.build(prof(), plan(), 2307, 2277, True)
+        self.e = ledger.build(prof(), plan(), 2307, 2277, True, 2674)
 
     def test_every_entry_is_complete(self):
         for x in self.e:
@@ -89,7 +89,7 @@ class Entries(unittest.TestCase):
             self.assertNotIn(key, text, f"raw key '{key}' leaked")
 
     def test_a_violation_is_recorded_when_one_fired(self):
-        e = ledger.build(prof(), plan(), 2307, 2277, True,
+        e = ledger.build(prof(), plan(), 2307, 2277, True, 2674,
                          violations=[("floor", "protein under the floor")])
         checks = [x for x in e if x.area == "Checks"]
         self.assertEqual(len(checks), 1)
@@ -101,14 +101,14 @@ class Entries(unittest.TestCase):
         self.assertIn("passed every check", checks[0].chose)
 
     def test_a_different_person_gets_a_different_record(self):
-        b = ledger.build(prof("example-b"), plan(), 1795, 1795, False)
+        b = ledger.build(prof("example-b"), plan(), 1795, 1795, False, 1795)
         a_text = " ".join(x.chose for x in self.e)
         b_text = " ".join(x.chose for x in b)
         self.assertNotEqual(a_text, b_text)
 
     def test_an_unmapped_injury_is_recorded_not_swallowed(self):
         p = prof(); p["injuries"] = ["torn meniscus"]
-        e = ledger.build(p, plan(), 2307, 2277, True)
+        e = ledger.build(p, plan(), 2307, 2277, True, 2674)
         self.assertTrue(any("torn meniscus" in x.chose for x in e))
 
 
