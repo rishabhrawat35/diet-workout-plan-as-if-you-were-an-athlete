@@ -230,6 +230,15 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, violations=()):
         "working shown, not a refusal.",
         "physio.energy_availability, physio.fat_free_mass_kg")
 
+    if p.get("measured_tdee_kcal"):
+        add("Energy", f"{p['measured_tdee_kcal']:.0f} calories is a measured "
+                      f"figure, not a calculated one",
+            "You ate a known average for several weeks and the scale decided "
+            "what your maintenance is. That replaces the formula entirely.",
+            "The formula is kept out of it. It was wrong by 17 per cent here, "
+            "most of it in the term that credits calories for training days.",
+            "physio.tdee")
+
     # ---------------------------------------------------------- body and sex
     r, flag = physio.waist_height_flag(p)
     bf_lo, bf_hi = physio.healthy_bodyfat_range(p)

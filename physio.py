@@ -66,6 +66,9 @@ NOT_GATED = {
     "name": "a label for the document, not an input to any rule",
     "medically_cleared": "absent REFUSES at 65 and over, so absence is safe",
     "chest_tissue_unassessed": "absent omits one referral line and changes no number",
+    "measured_tdee_kcal": "optional. Absent means use the formula, which is the "
+                          "normal case; present means someone measured it and "
+                          "the measurement wins",
 }
 
 
@@ -142,12 +145,32 @@ def activity_factor(p):
 
 
 def tdee(p, acts=None):
-    """Maintenance calories. Non-gym activity is added, not folded in.
+    """Maintenance calories. A measured figure beats the formula.
+
+    `measured_tdee_kcal` is optional and overrides everything below when it is
+    present. It exists because the formula was wrong by 17 per cent for a real
+    person: five weeks of eating a known number produced a weight change in the
+    opposite direction to the one predicted. An estimate a measurement has
+    refuted is a claim this engine has no business repeating.
+
+    Most of that error sits in `activity_factor`'s training-day term. At 0.06
+    per training day it credits roughly 737 calories per session for someone
+    training five times a week, against a real cost near 300 for an hour of
+    resistance work. The term reproduces a standard activity-multiplier band,
+    which bundles the general daytime activity of people who train that often.
+    It is wrong for someone who trains hard and then sits still all day.
+
+    To measure it: eat a known average for three weeks, take the fasted morning
+    weight each day, read the seven-day average weekly, and divide the weight
+    change by 7700 calories per kilogram. That number is worth more than
+    anything computed here.
 
     `acts` is the activity library. It defaults to None so every existing
-    caller keeps working and simply gets no activity contribution, which is
-    what they got before the field existed.
+    caller keeps working and gets no activity contribution.
     """
+    measured = p.get("measured_tdee_kcal")
+    if measured:
+        return float(measured)
     base = bmr(p) * activity_factor(p)
     return base + (activity_kcal(p, acts) if acts else 0.0)
 
@@ -289,7 +312,8 @@ GOAL_WANTS = ("fat_loss", "size", "strength", "endurance")
 # goal cannot be accepted and quietly ignored -- which is what the deleted
 # `enhanced` field did. A `want` with no entry here is refused at load.
 GOAL_EFFECT = {
-    "fat_loss":  "protein floor raised, loss rate capped",
+    "fat_loss":  "protein floor raised, loss rate capped, and the plan refused "
+                 "if it does not actually feed below maintenance",
     "size":      "more weekly sets than the general minimum, and the muscle "
                  "trained at least twice a week",
     "strength":  "the lift is named in the measure table; no set, rep or "

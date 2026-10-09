@@ -77,6 +77,15 @@ class IntakeGate(unittest.TestCase):
                                      "answer it then ignores: "
                                      + ", ".join(unread))
 
+    def test_a_measured_maintenance_figure_overrides_the_formula(self):
+        """The formula was 17% wrong for a real person. A measurement beats it."""
+        p = person()
+        formula = P.tdee(p)
+        self.assertGreater(formula, 2000)
+        self.assertEqual(P.tdee(dict(p, measured_tdee_kcal=2183)), 2183.0)
+        self.assertEqual(P.tdee(dict(p, measured_tdee_kcal=None)), formula)
+        self.assertEqual(P.tdee(p), formula, "absent must leave the formula alone")
+
     def test_a_man_is_not_asked_whether_he_is_pregnant(self):
         self.assertNotIn("pregnant", P.required_for(person(sex="m")))
         self.assertIn("pregnant", P.required_for(person(sex="f")))

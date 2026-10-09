@@ -202,6 +202,11 @@ def run(p, plan, foods, lib, acts=None):
             v.append(("floor", f"An endurance goal with {mins} aerobic minutes "
                                f"a week, under the {physio.AEROBIC_FLOOR_MIN} "
                                f"minute public-health minimum."))
+    if any(g["want"] == "fat_loss" for g in p.get("goals", [])) and weekly >= t_:
+        v.append(("floor", f"A fat loss goal, and the plan feeds {weekly:.0f} "
+                           f"calories against maintenance of {t_:.0f}. That is a "
+                           f"surplus. The goal was accepted and nothing in the "
+                           f"plan acts on it."))
     ea, ffm = physio.energy_availability(p, weekly)
     if ea < physio.EA_FLOOR:
         v.append(("floor", f"Energy availability {ea} kcal per kg of fat-free "
