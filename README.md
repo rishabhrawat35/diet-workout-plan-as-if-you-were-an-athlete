@@ -317,7 +317,17 @@ python3 audit.py  --profile profiles/example-a.json --plan plans/example-a.json
 python3 render.py --profile profiles/example-a.json --plan plans/example-a.json \
                   --out example-a-plan.md
 python3 topdf.py example-a-plan.md example-a-plan.pdf
+python3 checkdoc.py --profile profiles/example-a.json --plan plans/example-a.json \
+                    --doc example-a-plan.md
 ```
+
+`audit.py` checks the numbers. `checkdoc.py` checks the document those numbers
+were printed into: that every quantity the plan states appears, that the
+supplements table agrees with the meals, that each slot total adds to its day,
+that every multiplication the document prints comes out, and that the per-unit
+figures printed match the ones the engine used. Most defects in `DEFECTS.md`
+were found by reading the document, not the code, so the document gets its own
+checker.
 
 Copy `profiles/example-a.json`, change the values to yours, save it as `profiles/private-you.json`.
 
@@ -350,27 +360,30 @@ Built separately they contradict. An earlier version put the diet break in week 
 | `physio.py` | Calories, protein, recovery, volume, injuries, hormones, energy availability, the 26 required questions |
 | `coherence.py` | Whether a meal is a meal and a session can be done |
 | `blocks.py` | The 24 week calendar, and making eating follow training |
-| `contract.py` | The 26 sections a plan must have |
+| `contract.py` | The 27 sections a plan must have |
 | `myths.py` | Answers to 19 claims; 12 phrases that can never be printed |
 | `severity.py` | How bad a problem is, and therefore which one gets fixed first |
+| `nutrition.py` | Where every food's macro numbers come from, and the refusal if it cannot say |
 | `audit.py` | Runs every check |
 | `render.py` | Writes the document |
 | `SKILL.md` | What Claude follows to run all of it |
 | `ledger.py` | Every decision, why it was made, and which rule made it |
 | `units.py` | Quantities into words, and the printed arithmetic |
+| `checkdoc.py` | Checks the printed document against the data it came from |
 | `topdf.py` | The markdown plan into a PDF |
+| `data/ingredients.json` | Per 100 g reference macros, each naming its source, that recipe foods are computed from |
 | `data/` | Food, exercise and activity lists. Swap these, not the code |
 
 ## ✅ Two kinds of check
 
 Early versions only asked *is this number allowed*. None asked *is this section even here*. Wrong numbers were caught; missing sections were not. Supplements disappeared between two drafts. The warm-up was never written down.
 
-`contract.py` fixes it: 26 required sections, each with a test that removes it and confirms the plan gets rejected.
+`contract.py` fixes it: 27 required sections, each with a test that removes it and confirms the plan gets rejected.
 
 ## 🧪 Tests
 
 ```bash
-python3 -m unittest discover -p 'test_*.py'   # 95 tests
+python3 -m unittest discover -p 'test_*.py'   # 126 tests
 ```
 
 Most exist because something was already broken when it shipped.

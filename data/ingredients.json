@@ -1,0 +1,22 @@
+{
+  "_note": "Per 100 g of the raw or prepared ingredient, as [kcal, protein_g, fat_g, carb_g, fibre_g]. Every entry names where its numbers came from, because a figure nobody can trace is a figure nobody can check. This table exists so a food's macro vector can be DERIVED from what the food is made of rather than typed in by hand. Four vectors in the food file were wrong before it existed -- dry fruits, roti, rice and curd -- and every one of them passed the energy-identity test, because a wrong vector built self-consistently satisfies 4/9/4 exactly as well as a right one. IFCT = Indian Food Composition Tables 2017; USDA = USDA FoodData Central, SR Legacy.",
+
+  "whole wheat atta":        {"per": [341, 12.1, 1.7, 69.4, 10.7], "source": "IFCT 2017, wheat flour (atta), whole"},
+  "raw milled rice":        {"per": [356, 7.9, 0.5, 78.2, 1.5],   "source": "IFCT 2017, rice, raw, milled"},
+  "raw toor dal":           {"per": [335, 22.3, 1.7, 57.2, 15.5], "source": "IFCT 2017, pigeon pea dal, dehusked"},
+  "cooking oil":            {"per": [884, 0, 100, 0, 0],          "source": "USDA, vegetable oil"},
+  "set curd, full fat":     {"per": [61, 3.5, 3.3, 4.7, 0],       "source": "USDA, yogurt, plain, whole milk"},
+  "paneer, full fat":       {"per": [296, 18.3, 22.3, 3.6, 0],    "source": "IFCT 2017, paneer, cow milk"},
+  "roasted bengal gram":    {"per": [367, 20.0, 6.7, 56.7, 16.7], "source": "IFCT 2017, bengal gram, roasted"},
+  "almonds":                {"per": [579, 21.2, 49.9, 21.6, 12.5],"source": "USDA, almonds, raw"},
+  "walnuts":                {"per": [654, 15.2, 65.2, 13.7, 6.7], "source": "USDA, walnuts, English"},
+  "dates":                  {"per": [282, 2.5, 0.4, 75.0, 8.0],   "source": "USDA, dates, deglet noor"},
+  "boiled chickpeas":       {"per": [164, 8.9, 2.6, 27.4, 7.6],   "source": "USDA, chickpeas, boiled, no salt"},
+  "roasted peanuts":        {"per": [587, 24.4, 49.7, 21.3, 8.0], "source": "USDA, peanuts, dry roasted"},
+  "raw salad vegetables":   {"per": [25, 1.0, 0.2, 5.0, 1.5],     "source": "IFCT 2017, mean of cucumber, tomato and onion, raw"},
+  "mixed vegetables":       {"per": [40, 2.0, 0.3, 7.0, 2.7],     "source": "IFCT 2017, mean of common cooked sabji vegetables"},
+  "whole egg":              {"per": [143, 12.6, 9.9, 0.7, 0],     "source": "USDA, egg, whole, raw"},
+  "egg white":              {"per": [52, 10.9, 0.17, 0.73, 0],    "source": "USDA, egg white, raw"},
+  "whey protein isolate":   {"per": [400, 80.0, 5.0, 7.0, 0],     "source": "typical isolate label, 80 per cent protein by weight"},
+  "yeast protein isolate":  {"per": [375, 80.0, 4.1, 5.1, 0],     "source": "label, a 39 g scoop with 31.2 g protein, which is 80 per cent protein by weight"}
+}

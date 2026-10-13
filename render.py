@@ -14,9 +14,9 @@ Document rules, applied to every line of the body:
 Reasoning, evidence and standing answers go to the appendix, so the body stays
 something you can print and work from.
 """
-import json, sys
-import physio, blocks, myths, contract, units, ledger, coherence
-from audit import load, run, food_totals
+import json, os, sys
+import physio, blocks, myths, contract, units, ledger, coherence, nutrition
+from audit import load, load_foods, run, food_totals
 
 
 def rest_day_diff(plan, foods):
@@ -54,8 +54,15 @@ def rest_day_diff(plan, foods):
     for key in list(dropped):
         if key in added:
             n, q = key
-            out.append(f"Move {units.amount(n, q, foods[n])} from "
-                       f"{dropped[key].split(' ', 1)[0]} to {added[key].split(' ', 1)[0]}.")
+            was, now = dropped[key].split(" ", 1)[0], added[key].split(" ", 1)[0]
+            # Same clock time, different slot label: the sitting is the same one
+            # under another name, so nothing moved. The first version printed
+            # "Move the shake from 08:00 to 08:00", because the training day
+            # calls that slot "after training" and the rest day calls it
+            # "morning".
+            if was != now:
+                out.append(f"Move {units.amount(n, q, foods[n])} from {was} "
+                           f"to {now}.")
             del dropped[key], added[key]
     for (n, q), slot in dropped.items():
         out.append(f"{slot}: drop the {bare(n, q, foods[n])}.")
@@ -64,7 +71,13 @@ def rest_day_diff(plan, foods):
     return out or ["Nothing changes."]
 
 
-def render(p, plan, foods, lib, ACTS=None):
+def render(p, plan, foods, lib, ACTS=None, ing=None):
+    # The ingredient table is what a derived food's figures were worked out
+    # from, so the document needs it to say where each number came from.
+    if ing is None:
+        ing = nutrition.load_ingredients(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "data/ingredients.json"))
     ACTS = ACTS or {}
     v, s = run(p, plan, foods, lib, ACTS)
     L, emitted = [], set()
@@ -329,30 +342,81 @@ def render(p, plan, foods, lib, ACTS=None):
     for label, day in (("Training day", plan["day"]), ("Rest day", plan["day_rest"])):
         w(f"**{label}**")
         w("")
-        w("| Time | Food | Made of | kcal | Protein | Fat | Carbs |")
-        w("|---|---|---|---|---|---|---|")
+        w("| Time | Food | kcal | Protein | Fat | Carbs |")
+        w("|---|---|---|---|---|---|")
         dk = dp = df = dc = 0
         for slot, items in day.items():
             mk = mp = mf = mc = 0
             first = True
             for n, q in items:
+                # Each cell shows the multiplication, not only its answer, so
+                # the reader can check every figure against the per-unit table
+                # below. The per-unit values printed there are the ones used
+                # here, so multiplying what is shown reproduces what is shown.
+                per = foods[n]["per"]
                 m = units.macros(q, foods[n])
                 k, p_, f_, c_ = round(m[0]), round(m[1], 1), round(m[2], 1), round(m[3])
                 mk += k; mp = round(mp + p_, 1); mf = round(mf + f_, 1); mc += c_
-                made = foods[n].get("made_of", "")
-                w(f"| {slot if first else ''} | {units.amount(n, q, foods[n])} | {made} "
-                  f"| {k} | {p_:g} | {f_:g} | {c_} |")
+                w(f"| {slot if first else ''} | {units.amount(n, q, foods[n])} "
+                  f"| {units.working(q, per[0])} | {units.working(q, per[1], 1)} "
+                  f"| {units.working(q, per[2], 1)} | {units.working(q, per[3])} |")
                 first = False
-            w(f"| | **{slot.split(' ', 1)[-1]} total** | | **{mk}** | **{mp:g}** "
+            w(f"| | **{slot.split(' ', 1)[-1]} total** | **{mk}** | **{mp:g}** "
               f"| **{mf:g}** | **{mc}** |")
             dk += mk; dp = round(dp + mp, 1); df = round(df + mf, 1); dc += mc
-        w(f"| | **Whole day** | | **{dk}** | **{dp:g}** | **{df:g}** | **{dc}** |")
-        w(f"| | Must be | | see The 24 weeks | at least {pf} | at least "
+        w(f"| | **Whole day** | **{dk}** | **{dp:g}** | **{df:g}** | **{dc}** |")
+        w(f"| | Must be | see The 24 weeks | at least {pf} | at least "
           f"{physio.fat_floor_g(p)} | whatever is left |")
         w("")
     w(f"The protein and fat floors apply every day. The calorie number changes by "
       f"block, so read it from The 24 weeks table. Aim for {pt} g protein rather "
       f"than the {pf} g floor when the day allows it.")
+    w("")
+
+    mark("provenance")
+    w("## Where each food's numbers come from")
+    w("")
+    w("One unit of each food, and the figure every row above was multiplied "
+      "from. Multiply a line here by the quantity in the table above and you "
+      "get the number printed there.")
+    w("")
+    w("| Food | One unit is | kcal | Protein | Fat | Carbs | Fibre |")
+    w("|---|---|---|---|---|---|---|")
+    # Every food the document prints, the floor day included. The first
+    # version read day and day_rest only, so a food that appears just in the
+    # floor day was listed in the plan with no per-unit figure anywhere -- the
+    # same miss the supplements check made before coherence._every_serving
+    # existed, which is why this reads from that one flattener.
+    used = []
+    for _, _, n, _ in coherence._every_serving(plan):
+        if n not in used:
+            used.append(n)
+    for n in used:
+        f = foods[n]
+        k, p_, fa, c_, fb = f["per"]
+        w(f"| {n} | 1 {f['unit']}, {nutrition.basis(f, ing)} | {k:g} | {p_:g} "
+          f"| {fa:g} | {c_:g} | {fb:g} |")
+    w("")
+    w("A food is one of two kinds. A recipe food has its figures worked out "
+      "from the weights above and the reference tables below, so there is no "
+      "typed-in number to be wrong. A single item measured by the piece or "
+      "read off a label states its figures and names where they came from.")
+    w("")
+    w("One figure here is not read off anything. The protein powder's label "
+      "gives the scoop weight and the protein in it and not the calories, so "
+      "the 8 g of each scoop that is not protein is priced as a typical "
+      "isolate remainder. If that 8 g were all fat the scoop would be 195 "
+      "calories instead of 146, and if it were all carbohydrate, 156. Ask for "
+      "the calorie line on the tub and this number stops being an estimate.")
+    w("")
+    w("| Reference | Used for |")
+    w("|---|---|")
+    refs = {}
+    for n in used:
+        for s_ in nutrition.sources(foods[n], ing):
+            refs.setdefault(s_, []).append(n)
+    for s_, names in refs.items():
+        w(f"| {s_} | {units.join_words(sorted(names))} |")
     w("")
 
     w("## Where the numbers come from")
@@ -443,14 +507,15 @@ if __name__ == "__main__":
     ap.add_argument("--profile", required=True)
     ap.add_argument("--plan", required=True)
     ap.add_argument("--foods", default="data/foods-india-egg-dairy.json")
+    ap.add_argument("--ingredients", default=load_foods and "data/ingredients.json")
     ap.add_argument("--exercises", default="data/exercises-home-gym.json")
     ap.add_argument("--activities", default="data/activities.json")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     p, plan = load(a.profile), load(a.plan)
-    foods = {k: x for k, x in load(a.foods).items() if k[0] != "_"}
+    foods, ing = load_foods(a.foods, a.ingredients)
     lib = {k: x for k, x in load(a.exercises).items() if k[0] != "_"}
     acts = {k: x for k, x in load(a.activities).items() if k[0] != "_"}
     with open(a.out, "w") as f:
-        f.write(render(p, plan, foods, lib, acts))
+        f.write(render(p, plan, foods, lib, acts, ing))
     print(f"written to {a.out}")

@@ -1,351 +1,442 @@
 {
- "_note": "Region and preference live here, never in the code. `per` is the macro vector for ONE `unit`: [kcal, protein_g, fat_g, carb_g, fibre_g]. A quantity is never part of a name -- that is what produced '3 x egg white 1' in an earlier version. `made_of` lists what goes into a composite dish so the reader can rebuild or swap it. `supplement: true` marks a food that is also a supplement, so the supplements table has to name it and is dosed from the meals. `unit_plural` overrides the unit's plural; `name_plural` is only set where the food name itself pluralises, because most do not (sabji, dal, curd, paneer).",
- "black coffee": {
-  "unit": "cup",
-  "per": [
-   2,
-   0.3,
-   0,
-   0,
-   0
-  ],
-  "role": "drink",
-  "cuisine": [],
-  "palatability": 4,
-  "tags": []
- },
- "banana": {
-  "unit": "medium",
-  "per": [
-   105,
-   1.3,
-   0.3,
-   27,
-   3
-  ],
-  "role": "fruit",
-  "cuisine": [],
-  "palatability": 4,
-  "tags": [
-   "fruit"
-  ],
-  "name_plural": "bananas"
- },
- "orange": {
-  "unit": "medium",
-  "per": [
-   62,
-   1.2,
-   0.2,
-   15,
-   3.1
-  ],
-  "role": "fruit",
-  "cuisine": [],
-  "palatability": 5,
-  "tags": [
-   "fruit",
-   "vitamin_c"
-  ],
-  "name_plural": "oranges"
- },
- "roti": {
-  "unit": "roti",
-  "per": [
-   100,
-   3.2,
-   0.6,
-   20,
-   2.5
-  ],
-  "role": "carrier",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 3,
-  "tags": [
-   "grain"
-  ],
-  "made_of": "35 g whole wheat atta, no oil on the pan",
-  "unit_plural": "roti"
- },
- "rice": {
-  "unit": "katori",
-  "per": [
-   195,
-   4,
-   0.4,
-   43,
-   0.6
-  ],
-  "role": "carrier",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 3,
-  "tags": [
-   "grain",
-   "perishable",
-   "cooked_rice"
-  ],
-  "made_of": "about 50 g raw rice, cooked"
- },
- "dal": {
-  "unit": "katori",
-  "per": [
-   120,
-   7,
-   2,
-   18,
-   5
-  ],
-  "role": "wet",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 4,
-  "tags": [
-   "legume",
-   "perishable"
-  ],
-  "category": [
-   "toor",
-   "moong",
-   "masoor",
-   "urad"
-  ],
-  "made_of": "about 30 g raw dal, tempered with oil once for the whole pot"
- },
- "sabji": {
-  "unit": "katori",
-  "per": [
-   150,
-   3,
-   12,
-   10,
-   4
-  ],
-  "role": "wet",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 4,
-  "tags": [
-   "leafy_greens",
-   "perishable"
-  ],
-  "category": [
-   "bhindi",
-   "lauki",
-   "baingan",
-   "palak",
-   "gobi"
-  ],
-  "made_of": "about 150 g vegetables, 12 g oil as a home kitchen actually uses"
- },
- "egg bhurji": {
-  "unit": "serving",
-  "per": [
-   286,
-   18.9,
-   20,
-   6,
-   1
-  ],
-  "role": "wet",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 5,
-  "tags": [
-   "egg",
-   "perishable"
-  ],
-  "made_of": "3 whole eggs, 1 tsp oil, onion and tomato"
- },
- "egg curry": {
-  "unit": "serving",
-  "per": [
-   229,
-   12.6,
-   15,
-   9,
-   2
-  ],
-  "role": "wet",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 5,
-  "tags": [
-   "egg",
-   "perishable"
-  ],
-  "made_of": "2 whole boiled eggs, 1 tsp oil, onion and tomato gravy"
- },
- "egg white": {
-  "unit": "egg white",
-  "unit_plural": "egg whites",
-  "per": [
-   17,
-   3.6,
-   0,
-   0.2,
-   0
-  ],
-  "role": "anchor",
-  "cuisine": [],
-  "palatability": 2,
-  "tags": [
-   "egg",
-   "perishable"
-  ],
-  "made_of": "boiled or scrambled, yolk discarded"
- },
- "boiled egg": {
-  "unit": "boiled egg",
-  "unit_plural": "boiled eggs",
-  "per": [
-   72,
-   6.3,
-   5,
-   0.4,
-   0
-  ],
-  "role": "anchor",
-  "cuisine": [],
-  "palatability": 3,
-  "tags": [
-   "egg"
-  ],
-  "made_of": "whole egg, boiled in the shell"
- },
- "raw paneer": {
-  "unit": "g",
-  "per": [
-   2.96,
-   0.18,
-   0.22,
-   0.032,
-   0
-  ],
-  "role": "wet",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 5,
-  "tags": [
-   "dairy",
-   "perishable"
-  ],
-  "made_of": "raw paneer, weighed before anything is done to it"
- },
- "curd": {
-  "unit": "katori",
-  "per": [
-   90,
-   4.7,
-   6,
-   4.5,
-   0
-  ],
-  "role": "wet",
-  "cuisine": [
-   "indian"
-  ],
-  "palatability": 4,
-  "tags": [
-   "dairy",
-   "perishable"
-  ],
-  "made_of": "about 150 g set curd, full fat"
- },
- "salad": {
-  "unit": "bowl",
-  "per": [
-   40,
-   2,
-   0.5,
-   8,
-   3
-  ],
-  "role": "side",
-  "cuisine": [],
-  "palatability": 2,
-  "tags": [
-   "leafy_greens",
-   "vitamin_c"
-  ],
-  "made_of": "cucumber, tomato, onion, lemon, no oil"
- },
- "roasted chana": {
-  "unit": "g",
-  "per": [
-   3.67,
-   0.2,
-   0.067,
-   0.567,
-   0.167
-  ],
-  "role": "side",
-  "cuisine": [],
-  "palatability": 4,
-  "tags": [
-   "legume"
-  ],
-  "made_of": "dry roasted, unsalted"
- },
- "dry fruits": {
-  "unit": "g",
-  "per": [
-   7.0,
-   0.175,
-   0.5,
-   0.55,
-   0.125
-  ],
-  "role": "side",
-  "cuisine": [],
-  "palatability": 5,
-  "tags": [
-   "nut"
-  ],
-  "made_of": "almonds, walnuts and dates, roughly equal by weight"
- },
- "high-protein milk": {
-  "unit": "ml",
-  "per": [
-   0.608,
-   0.1,
-   0,
-   0.052,
-   0
-  ],
-  "role": "drink",
-  "cuisine": [],
-  "palatability": 4,
-  "tags": [
-   "dairy",
-   "perishable"
-  ],
-  "made_of": "skimmed, protein concentrated, lactose free"
- },
- "whey in water": {
-  "unit": "scoop",
-  "per": [
-   120,
-   24,
-   1.5,
-   2,
-   0
-  ],
-  "role": "drink",
-  "cuisine": [],
-  "palatability": 3,
-  "tags": [
-   "dairy"
-  ],
-  "supplement": true,
+  "_note": "Region and preference live here, never in the code. A quantity is never part of a name -- that is what produced '3 x egg white 1' in an earlier version. Every food says where its numbers come from, in one of two ways. `derived_from` lists ingredients and gram weights and the engine COMPUTES the macro vector from data/ingredients.json, so there is no hand-written vector to be wrong. Or `per` states the vector for one `unit` as [kcal, protein_g, fat_g, carb_g, fibre_g] together with a `source` naming the label or table it came from, for a single item measured by the piece where there is nothing to derive it from. A food with neither is refused, and a food with both is refused, because that is two copies of one number. `made_of` is the reader-facing sentence and must agree with the recipe. `supplement: true` marks a food that is also a supplement, so the supplements table has to name it and is dosed from the meals. `unit_plural` overrides the unit's plural; `name_plural` is only set where the food name itself pluralises, because most do not (sabji, dal, curd, paneer).",
+  "black coffee": {
+    "unit": "cup",
+    "per": [
+      2,
+      0.3,
+      0,
+      0,
+      0
+    ],
+    "source": "USDA, coffee, brewed",
+    "role": "drink",
+    "cuisine": [],
+    "palatability": 4,
+    "tags": []
+  },
+  "banana": {
+    "unit": "medium",
+    "per": [
+      105,
+      1.3,
+      0.3,
+      27,
+      3
+    ],
+    "source": "USDA, banana, raw, medium 118 g",
+    "role": "fruit",
+    "cuisine": [],
+    "palatability": 4,
+    "tags": [
+      "fruit"
+    ],
+    "name_plural": "bananas"
+  },
+  "orange": {
+    "unit": "medium",
+    "per": [
+      62,
+      1.2,
+      0.2,
+      15,
+      3.1
+    ],
+    "source": "USDA, orange, raw, medium 131 g",
+    "role": "fruit",
+    "cuisine": [],
+    "palatability": 5,
+    "tags": [
+      "fruit",
+      "vitamin_c"
+    ],
+    "name_plural": "oranges"
+  },
+  "roti": {
+    "unit": "roti",
+    "derived_from": [
+      [
+        "whole wheat atta",
+        35
+      ]
+    ],
+    "role": "carrier",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 3,
+    "tags": [
+      "grain"
+    ],
+    "made_of": "35 g whole wheat atta, no oil on the pan",
+    "unit_plural": "roti"
+  },
+  "rice": {
+    "unit": "katori",
+    "derived_from": [
+      [
+        "raw milled rice",
+        50
+      ]
+    ],
+    "role": "carrier",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 3,
+    "tags": [
+      "grain",
+      "perishable",
+      "cooked_rice"
+    ],
+    "made_of": "50 g raw rice, cooked"
+  },
+  "dal": {
+    "unit": "katori",
+    "derived_from": [
+      [
+        "raw toor dal",
+        30
+      ],
+      [
+        "cooking oil",
+        2
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 4,
+    "tags": [
+      "legume",
+      "perishable"
+    ],
+    "category": [
+      "toor",
+      "moong",
+      "masoor",
+      "urad"
+    ],
+    "made_of": "30 g raw dal, tempered with 2 g oil for the whole pot"
+  },
+  "sabji": {
+    "unit": "katori",
+    "derived_from": [
+      [
+        "mixed vegetables",
+        150
+      ],
+      [
+        "cooking oil",
+        12
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 4,
+    "tags": [
+      "leafy_greens",
+      "perishable"
+    ],
+    "category": [
+      "bhindi",
+      "lauki",
+      "baingan",
+      "palak",
+      "gobi"
+    ],
+    "made_of": "150 g vegetables, 12 g oil as a home kitchen actually uses"
+  },
+  "egg bhurji": {
+    "unit": "serving",
+    "derived_from": [
+      [
+        "whole egg",
+        150
+      ],
+      [
+        "cooking oil",
+        5
+      ],
+      [
+        "raw salad vegetables",
+        50
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 5,
+    "tags": [
+      "egg",
+      "perishable"
+    ],
+    "made_of": "3 whole eggs, 1 tsp oil, onion and tomato"
+  },
+  "egg curry": {
+    "unit": "serving",
+    "derived_from": [
+      [
+        "whole egg",
+        100
+      ],
+      [
+        "cooking oil",
+        5
+      ],
+      [
+        "raw salad vegetables",
+        80
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 5,
+    "tags": [
+      "egg",
+      "perishable"
+    ],
+    "made_of": "2 whole boiled eggs, 1 tsp oil, onion and tomato gravy"
+  },
+  "egg white": {
+    "unit": "egg white",
+    "unit_plural": "egg whites",
+    "role": "anchor",
+    "cuisine": [],
+    "palatability": 2,
+    "tags": [
+      "egg",
+      "perishable"
+    ],
+    "made_of": "the white of one large egg, 33 g, yolk discarded",
+    "derived_from": [
+      [
+        "egg white",
+        33
+      ]
+    ]
+  },
+  "boiled egg": {
+    "unit": "boiled egg",
+    "unit_plural": "boiled eggs",
+    "role": "anchor",
+    "cuisine": [],
+    "palatability": 3,
+    "tags": [
+      "egg"
+    ],
+    "made_of": "one large egg of 50 g, boiled in the shell; boiling does not change the macros",
+    "derived_from": [
+      [
+        "whole egg",
+        50
+      ]
+    ]
+  },
+  "raw paneer": {
+    "unit": "g",
+    "derived_from": [
+      [
+        "paneer, full fat",
+        1
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 5,
+    "tags": [
+      "dairy",
+      "perishable"
+    ],
+    "made_of": "raw paneer, weighed before anything is done to it"
+  },
+  "curd": {
+    "unit": "katori",
+    "derived_from": [
+      [
+        "set curd, full fat",
+        150
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 4,
+    "tags": [
+      "dairy",
+      "perishable"
+    ],
+    "made_of": "150 g set curd, full fat"
+  },
+  "salad": {
+    "unit": "bowl",
+    "derived_from": [
+      [
+        "raw salad vegetables",
+        150
+      ]
+    ],
+    "role": "side",
+    "cuisine": [],
+    "palatability": 2,
+    "tags": [
+      "leafy_greens",
+      "vitamin_c"
+    ],
+    "made_of": "150 g cucumber, tomato and onion with lemon, no oil"
+  },
+  "roasted chana": {
+    "unit": "g",
+    "derived_from": [
+      [
+        "roasted bengal gram",
+        1
+      ]
+    ],
+    "role": "side",
+    "cuisine": [],
+    "palatability": 4,
+    "tags": [
+      "legume"
+    ],
+    "made_of": "dry roasted, unsalted"
+  },
+  "dry fruits": {
+    "unit": "g",
+    "derived_from": [
+      [
+        "almonds",
+        0.3333
+      ],
+      [
+        "walnuts",
+        0.3333
+      ],
+      [
+        "dates",
+        0.3333
+      ]
+    ],
+    "role": "side",
+    "cuisine": [],
+    "palatability": 5,
+    "tags": [
+      "nut"
+    ],
+    "made_of": "almonds, walnuts and dates, roughly equal by weight"
+  },
+  "high-protein milk": {
+    "unit": "ml",
+    "per": [
+      0.62,
+      0.1,
+      0.002,
+      0.052,
+      0
+    ],
+    "source": "carton label: 250 ml gives 155 kcal, 25 g protein, 13 g carbohydrate and under 0.5 g fat",
+    "role": "drink",
+    "cuisine": [],
+    "palatability": 4,
+    "tags": [
+      "dairy",
+      "perishable"
+    ],
+    "made_of": "skimmed, protein concentrated, lactose free"
+  },
+  "whey in water": {
+    "unit": "scoop",
+    "derived_from": [
+      [
+        "whey protein isolate",
+        30
+      ]
+    ],
+    "role": "drink",
+    "cuisine": [],
+    "palatability": 3,
+    "tags": [
+      "dairy"
+    ],
+    "supplement": true,
     "made_of": "30 g whey isolate in 300 ml water"
- }
+  },
+  "chickpea salad": {
+    "unit": "g",
+    "derived_from": [
+      [
+        "boiled chickpeas",
+        0.6
+      ],
+      [
+        "raw salad vegetables",
+        0.4
+      ]
+    ],
+    "made_of": "boiled chickpeas with onion, tomato, cucumber and lemon, three parts chickpea to two parts vegetable",
+    "role": "wet",
+    "role_note": "wet, not side: the carrier rule asks what you eat a roti with, and a lemon-dressed chana salad is that. Plain `salad` stays a side, because a cucumber garnish is not something you eat a roti with.",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 4,
+    "tags": [
+      "legume",
+      "perishable"
+    ]
+  },
+  "peanut paneer salad": {
+    "unit": "g",
+    "derived_from": [
+      [
+        "raw salad vegetables",
+        0.6
+      ],
+      [
+        "roasted peanuts",
+        0.15
+      ],
+      [
+        "paneer, full fat",
+        0.25
+      ]
+    ],
+    "made_of": "salad vegetables with roasted peanuts and paneer cubes, by weight twelve parts vegetable to three parts peanut to five parts paneer",
+    "role": "side",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 5,
+    "tags": [
+      "dairy",
+      "nut",
+      "perishable"
+    ]
+  },
+  "yeast protein in water": {
+    "unit": "scoop",
+    "derived_from": [
+      [
+        "yeast protein isolate",
+        39
+      ]
+    ],
+    "made_of": "39 g yeast protein in 300 ml water",
+    "supplement": true,
+    "role": "drink",
+    "cuisine": [],
+    "palatability": 3,
+    "tags": [
+      "yeast"
+    ]
+  }
 }

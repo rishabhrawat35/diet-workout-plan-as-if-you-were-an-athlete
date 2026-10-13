@@ -538,8 +538,27 @@ def energy_availability(p, intake_kcal):
     estimate is rough enough that the reader deserves to see it.
     """
     ffm = fat_free_mass_kg(p)
-    train_kcal = (p["days"] * p["minutes"] * 5 * 3.5 * p["kg"] / 200) / 7
-    return round((intake_kcal - train_kcal) / ffm, 1), ffm
+    return round((intake_kcal - training_cost_kcal(p)) / ffm, 1), ffm
+
+
+def training_cost_kcal(p):
+    """What the gym sessions cost, averaged over the whole week.
+
+    Resistance training priced at 5 METs for the stated session length.
+    """
+    return (p["days"] * p["minutes"] * 5 * 3.5 * p["kg"] / 200) / 7
+
+
+def lowest_intake_kcal(p):
+    """The least this person may eat before energy availability breaks.
+
+    The binding floor on intake, and the one the audit enforces. The document
+    used to quote 75 per cent of maintenance here instead, which for this
+    profile is 318 calories lower -- so it named a figure the engine would have
+    refused, and a reader who followed the document would have been turned
+    down by the plan built from it.
+    """
+    return EA_FLOOR * fat_free_mass_kg(p) + training_cost_kcal(p)
 
 
 def hormone_factors(p, fat_g, kcal):

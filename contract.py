@@ -45,6 +45,7 @@ ALL = {
     "measurement":    "What to measure, how often, and the trigger that changes the plan.",
     "excluded":       "What was left out and the rule it would have broken.",
     "appendix":       "Reasoning, evidence tiers and standing answers.",
+    "provenance":     "Per-unit figures for every food used, and the reference each came from.",
 }
 
 

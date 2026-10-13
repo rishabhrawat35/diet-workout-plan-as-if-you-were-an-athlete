@@ -140,3 +140,22 @@ def dose(q, food):
     if unit in MEASURED:
         return f"{number(q)} {unit}"
     return f"{number(q)} {plural(food, unit, q)}"
+
+
+def working(q, per, nd=0):
+    """The arithmetic behind a printed cell, so the reader can check it.
+
+    "6 x 72 = 432" rather than "432". A quantity of one shows the number alone,
+    because "1 x 72 = 72" is noise.
+
+    Both halves are the figures the document actually prints: `per` is the
+    stored per-unit value, which is rounded to three decimals when it is
+    derived, so multiplying what is shown reproduces the total exactly. A
+    printed sum the reader cannot reproduce from the printed parts is the defect
+    this is here to prevent.
+    """
+    total = round(q * per, nd) if nd else round(q * per)
+    shown = f"{total:g}"
+    if q == 1:
+        return shown
+    return f"{number(q)} x {per:g} = {shown}"

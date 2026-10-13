@@ -9,10 +9,13 @@ not.
     python3 -m unittest test_render -v
 """
 import json, os, re, subprocess, sys, unittest
-import units
+import audit, units
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOODS = {k: v for k, v in json.load(
+FOODS, INGREDIENTS = audit.load_foods(
+    os.path.join(HERE, "data/foods-india-egg-dairy.json"),
+    os.path.join(HERE, "data/ingredients.json"))
+RAW_FOODS = {k: v for k, v in json.load(
     open(os.path.join(HERE, "data/foods-india-egg-dairy.json"))).items()
     if not k.startswith("_")}
 
@@ -117,16 +120,25 @@ class RenderedDocument(unittest.TestCase):
         with open(os.path.join(HERE, "example-a-plan.md")) as fh:
             cls.doc = fh.read()
 
-    def rows(self, label):
+    def cells(self, label):
+        """Every item row as its four raw cells, which now show the working."""
         seg = self.doc.split(f"**{label}**")[1].split("**Whole day**")[0]
         out = []
         for line in seg.split("\n"):
             if not line.startswith("|") or "**" in line or "---" in line or "Time |" in line:
                 continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if len(cells) >= 7 and cells[3]:
-                out.append([float(c) for c in cells[3:7]])
+            c = [x.strip() for x in line.strip().strip("|").split("|")]
+            if len(c) >= 6 and c[2]:
+                out.append(c[2:6])
         return out
+
+    @staticmethod
+    def _value(cell):
+        """The number a cell asserts: the right of '=' where it shows working."""
+        return float(cell.split("=")[-1].strip())
+
+    def rows(self, label):
+        return [[self._value(c) for c in row] for row in self.cells(label)]
 
     def whole_day(self, label):
         line = self.doc.split(f"**{label}**")[1].split("**Whole day**")[1].split("\n")[0]
@@ -142,6 +154,41 @@ class RenderedDocument(unittest.TestCase):
                 want = self.whole_day(label)[i]
                 self.assertAlmostEqual(got, want, places=1,
                     msg=f"{label} {what}: rows sum to {got}, total says {want}")
+
+    def test_every_cell_that_shows_its_working_is_arithmetically_right(self):
+        """redacted asked for the calculation, not just the answer. A printed
+        multiplication that does not come out is worse than no multiplication,
+        so each one is evaluated and compared with the total beside it."""
+        FRACTION = {"\u00bd": 0.5, "\u00bc": 0.25, "\u00be": 0.75,
+                    "\u2153": 1/3, "\u2154": 2/3}
+
+        def qty(text):
+            text = text.strip()
+            whole = ""
+            while text and text[0].isdigit() or text[:1] == ".":
+                whole += text[0]; text = text[1:]
+            n = float(whole) if whole else 0.0
+            for glyph, val in FRACTION.items():
+                if glyph in text:
+                    n += val
+            return n
+
+        checked = 0
+        for label in ("Training day", "Rest day"):
+            for row in self.cells(label):
+                for cell in row:
+                    if "=" not in cell:
+                        continue
+                    left, right = cell.split("=")
+                    q_text, per = left.split("x")
+                    got = qty(q_text) * float(per.strip())
+                    want = float(right.strip())
+                    places = 1 if "." in right else 0
+                    self.assertAlmostEqual(round(got, places), want, places=1,
+                        msg=f"{label}: '{cell}' does not come out")
+                    checked += 1
+        self.assertGreater(checked, 20,
+                           "no cells showed their working, so nothing was checked")
 
     def test_the_header_matches_the_table(self):
         m = re.search(r"(\d+) calories \| ([\d.]+) g protein \| ([\d.]+) g fat "
@@ -180,3 +227,24 @@ class RenderedDocument(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class RestDayDiff(unittest.TestCase):
+    """"Move the shake from 08:00 to 08:00" reached the document, because the
+    training day calls that slot "after training" and the rest day calls it
+    "morning". Same clock time, so nothing moved."""
+
+    def diff(self, day, rest):
+        import render
+        return render.rest_day_diff({"day": day, "day_rest": rest}, FOODS)
+
+    def test_a_relabelled_slot_at_the_same_time_is_not_a_move(self):
+        out = self.diff({"08:00 after training": [["boiled egg", 2]]},
+                        {"08:00 morning": [["boiled egg", 2]]})
+        self.assertEqual(out, ["Nothing changes."], out)
+
+    def test_a_real_move_is_still_reported(self):
+        out = self.diff({"08:00 after training": [["boiled egg", 2]]},
+                        {"17:00 office": [["boiled egg", 2]]})
+        self.assertTrue(any("Move" in x and "08:00" in x and "17:00" in x
+                            for x in out), out)

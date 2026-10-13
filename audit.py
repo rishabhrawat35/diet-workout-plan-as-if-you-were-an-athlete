@@ -7,7 +7,7 @@ Run every check against a profile and a plan.
 Exit 0 clean, 1 violations, 2 refusal. Violations are reported in precedence
 order, so the first thing printed is always the thing to fix first.
 """
-import argparse, json, sys
+import argparse, json, os, sys
 import physio, coherence, blocks, myths, units
 from severity import PRECEDENCE
 
@@ -17,6 +17,26 @@ FREQ_EXEMPT = {"biceps", "triceps", "core", "delts"}
 def load(path):
     with open(path) as f:
         return json.load(f)
+
+
+INGREDIENTS = "data/ingredients.json"
+
+
+def load_foods(path, ingredients=None):
+    """The one place a food file is turned into usable foods.
+
+    Strips the note key, then resolves every recipe food's macro vector from
+    the ingredient table. Five call sites used to each strip the note and none
+    resolved anything, which is how a loader change would have reached the
+    engine but not the tests.
+    """
+    import nutrition
+    here = os.path.dirname(os.path.abspath(__file__))
+    if ingredients is None:
+        ingredients = os.path.join(here, INGREDIENTS)
+    ing = nutrition.load_ingredients(ingredients)
+    foods = {k: v for k, v in load(path).items() if not k.startswith("_")}
+    return nutrition.resolve(foods, ing), ing
 
 
 def food_totals(items, foods):
@@ -269,12 +289,13 @@ def main():
     ap.add_argument("--profile", required=True)
     ap.add_argument("--plan", required=True)
     ap.add_argument("--foods", default="data/foods-india-egg-dairy.json")
+    ap.add_argument("--ingredients", default=INGREDIENTS)
     ap.add_argument("--exercises", default="data/exercises-home-gym.json")
     ap.add_argument("--activities", default="data/activities.json")
     a = ap.parse_args()
 
     p, plan = load(a.profile), load(a.plan)
-    foods = {k: val for k, val in load(a.foods).items() if not k.startswith("_")}
+    foods, _ing = load_foods(a.foods, a.ingredients)
     lib = {k: val for k, val in load(a.exercises).items() if not k.startswith("_")}
     acts = {k: val for k, val in load(a.activities).items() if not k.startswith("_")}
 

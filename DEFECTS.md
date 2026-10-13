@@ -113,3 +113,84 @@ This is the fourth check in this project deleted or rewritten for being unable
 to fail, after `blocks.problems`, the vacuous monotonicity test, and
 `strength_goals` with no caller. The pattern is the same every time: the check
 was written, it passed, and nobody asked what would make it fail.
+
+## The food table: four wrong vectors, and why no check could find them
+
+redacted read the itemised macro table and said he did not think it was correct. He
+was right about four foods, and the reason none of them had been caught matters
+more than the four.
+
+| Food | Said | Its own description comes to | Out by |
+|---|---|---|---|
+| dry fruits | 700 kcal per 100 g | 505, for equal parts almonds, walnuts and dates | 39 per cent |
+| roti | 100 kcal | 119, for the 35 g of atta it describes | 16 per cent |
+| rice | 195 kcal a katori | 178, for the 50 g of raw rice it describes | 10 per cent |
+| curd | 90 kcal a katori | 92, for the 150 g it describes | right, and reached by a wrong route |
+
+The file's only check was the energy identity: does kcal agree with 4/9/4 on the
+macros. Every one of the four passed it. Dry fruits was out by 39 per cent and
+the identity reported 5.7, which is inside any tolerance anyone would set, and
+no tightening would have helped: a vector invented self-consistently satisfies
+4/9/4 exactly as well as a correct one. The identity cannot find this class of
+error. `test_nutrition.WhyTheIdentityIsNotEnough` asserts that it cannot, so
+nobody tightens it and believes the problem solved.
+
+Curd is the instructive one. Its 90 kcal was right. The reference figure behind
+it was wrong -- an entry claiming 98 kcal per 100 g for full-fat curd, whose own
+macros come to 71 -- and the derivation found that immediately, because the
+derived vector failed the identity where the asserted one had not. A right
+number reached by a wrong route is a number that will go wrong on the next edit.
+
+### What replaced it
+
+A food no longer states macros it was not given. It states one of two things.
+
+- `derived_from`: a list of ingredients and gram weights. The vector is
+  COMPUTED from `data/ingredients.json`, so there is no hand-written number to
+  be wrong, and the sentence the reader checks is the recipe the engine used.
+- `per` plus `source`: for a single item measured by the piece, where there is
+  nothing to derive from. The numbers are asserted and the assertion names the
+  table or label it came from.
+
+A food with neither is refused. A food with both is refused, because that is two
+copies of one number -- the same defect as the supplements table above, and the
+same remedy.
+
+Found while converting: an egg was priced two different ways in one file. Egg
+bhurji and egg curry were built from a whole-egg ingredient, while `boiled egg`
+asserted its own vector, so three boiled eggs and the three eggs inside a bhurji
+disagreed. Both now derive from the one ingredient.
+
+Also found, by the new document checker rather than by a test: the per-unit
+table listed only the foods in `day` and `day_rest`, so a food appearing just in
+the floor day was printed in the plan with no per-unit figure anywhere. The
+third time this project has shipped a check or a table that read those two keys
+and forgot the floor day. It now reads `coherence._every_serving`, which is the
+one flattener that sees every day.
+
+## Two defects in the rendered document, found by reading it
+
+**The document named a floor the engine does not enforce.** Under the calorie
+entry it said androgen output starts to fall below 75 per cent of maintenance,
+which for this profile is 1,766 calories. The audit enforces energy
+availability, and the lowest intake that clears it is 2,085. So the document
+offered a figure 318 calories below what the engine would accept: a reader who
+ate to the number printed in their own plan would have had the plan refused.
+`physio.lowest_intake_kcal` now computes it, `physio.training_cost_kcal` is
+shared with `energy_availability` so the floor printed is priced the same way as
+the floor checked, and a test asserts the two agree.
+
+**"Move the shake from 08:00 to 08:00."** The training day calls that slot
+"after training" and the rest day calls it "morning", so `rest_day_diff` saw a
+food leave one slot and appear in another and reported a move between two
+identical clock times.
+
+## checkdoc.py
+
+The six checks that found most of the defects above were a script in /tmp,
+rewritten from memory each time a document needed verifying. That is not a
+check, it is a habit, and it was lost twice. It is now `checkdoc.py` in the
+repository, with eight checks, run against every plan in the repo and not only
+the one being worked on. Check 5 evaluates every multiplication the document
+prints and compares it with the total beside it, which is the only way a printed
+calculation is worth printing.

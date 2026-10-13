@@ -177,7 +177,9 @@ NUTRIENT_CLASSES = ("dairy", "egg", "legume", "nut", "grain")
 
 # Protein-bearing tags. A food tagged with one of these and carrying real
 # protein is a protein source, and the person said which sources are allowed.
-PROTEIN_TAGS = ("egg", "dairy", "legume", "nut", "meat", "fish", "soy")
+PROTEIN_TAGS = ("egg", "dairy", "legume", "nut", "meat", "fish", "soy",
+                "yeast")   # a yeast or fungal isolate is its own source, and a
+                           # vegan who avoids it is not covered by any of the others
 PROTEIN_G_THRESHOLD = 3.0
 
 

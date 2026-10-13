@@ -47,10 +47,15 @@ class Entry:
 NOT_DECISIONS = {"missing_context", "require_context",
                  "check_goals", "check_enums", "check_activities",
                  "activity_conflicts", "required_for",
-                 "size_goals", "strength_goals"}
+                 "size_goals", "strength_goals",
+                 # A component of energy_availability and lowest_intake_kcal,
+                 # extracted so the two price training identically. It picks
+                 # no number of its own.
+                 "training_cost_kcal"}
 
 NARRATED = {
     "bmr", "activity_factor", "tdee", "cooking_fat_g",
+    "lowest_intake_kcal",
     "in_deficit", "tracked_lifts", "protein_target_g", "fat_floor_g", "dose_g", "fibre_target_g", "fluid_ml",
     "deload_every_weeks", "diet_break_due_weeks", "max_weekly_loss_kg",
     "deficit_stop_waist_cm", "caffeine_cutoff_h_before_bed",
@@ -88,8 +93,10 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
         f"whole week.",
         f"Not lower. The cap is {physio.max_weekly_loss_kg(p)} kg a week, which "
         f"is 0.75 per cent of your bodyweight, and below "
-        f"{0.75 * tdee:.0f} calories androgen output starts to fall.",
-        "physio.tdee, physio.max_weekly_loss_kg")
+        f"{physio.lowest_intake_kcal(p):.0f} calories a day the energy left "
+        f"after training falls under {physio.EA_FLOOR} per kg of fat-free mass, "
+        f"which is where androgen output is affected.",
+        "physio.tdee, physio.max_weekly_loss_kg, physio.lowest_intake_kcal")
 
     fat_g = physio.cooking_fat_g(p)
     add("Energy", f"{fat_g} g of oil counted in every cooked dish",

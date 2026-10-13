@@ -23,8 +23,8 @@ def _load(name):
     return audit.load(os.path.join(HERE, name))
 
 
-FOODS = {k: v for k, v in
-         _load("data/foods-india-egg-dairy.json").items() if k[0] != "_"}
+FOODS = audit.load_foods(os.path.join(HERE, "data/foods-india-egg-dairy.json"),
+                         os.path.join(HERE, "data/ingredients.json"))[0]
 PLAN = _load("plans/example-a.json")
 
 

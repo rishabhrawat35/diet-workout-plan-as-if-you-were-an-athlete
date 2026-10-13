@@ -45,12 +45,17 @@ class Coverage(unittest.TestCase):
         self.assertEqual(ledger.NARRATED & ledger.NOT_DECISIONS, set())
 
     def test_the_intake_gate_is_the_only_thing_excused(self):
+        """Spelled out so the excuse list cannot grow quietly. Adding a name
+        here is a deliberate claim that the rule picks no number of its own.
+        `training_cost_kcal` qualifies: it was extracted from
+        `energy_availability` so that function and `lowest_intake_kcal` price
+        training identically, and it decides nothing by itself."""
         self.assertEqual(ledger.NOT_DECISIONS,
                          {"missing_context", "require_context",
                           "check_goals", "check_enums", "check_activities",
                           "activity_conflicts",
                           "required_for", "size_goals",
-                          "strength_goals"})
+                          "strength_goals", "training_cost_kcal"})
 
 
 class Entries(unittest.TestCase):
@@ -128,13 +133,14 @@ class InTheDocument(unittest.TestCase):
     def test_the_body_carries_one_food_table_and_it_is_the_summary(self):
         body = self.doc.split("# Appendix")[0]
         self.assertEqual(body.count("| Time | Food |"), 1)
-        self.assertNotIn("| Time | Food | Made of |", body,
+        self.assertNotIn("| Time | Food | kcal |", body,
                          "the itemised table belongs in the appendix")
 
     def test_the_itemised_table_is_in_the_appendix(self):
         app = self.doc.split("# Appendix")[1]
         self.assertIn("## Every food, and what is in it", app)
-        self.assertIn("| Time | Food | Made of | kcal |", app)
+        self.assertIn("| Time | Food | kcal |", app)
+        self.assertIn("## Where each food's numbers come from", app)
 
     def test_the_decision_record_is_in_the_appendix_and_every_entry_shows_its_rule(self):
         app = self.doc.split("# Appendix")[1]
@@ -145,3 +151,46 @@ class InTheDocument(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TheStatedFloorIsTheEnforcedFloor(unittest.TestCase):
+    """The document named 75 per cent of maintenance as the intake below which
+    androgen output falls. The audit enforces energy availability instead, and
+    for this profile that is 318 calories higher. So the document quoted a
+    number the engine would have refused: a reader who ate to the figure in
+    their own plan would have had the plan rejected."""
+
+    def test_the_document_prints_the_floor_the_audit_enforces(self):
+        import audit, physio, re, os, subprocess, sys
+        here = os.path.dirname(os.path.abspath(__file__))
+        subprocess.run([sys.executable, "render.py",
+                        "--profile", "profiles/example-a.json",
+                        "--plan", "plans/example-a.json",
+                        "--out", "example-a-plan.md"],
+                       cwd=here, capture_output=True, check=True)
+        doc = open(os.path.join(here, "example-a-plan.md")).read()
+        p = audit.load(os.path.join(here, "profiles/example-a.json"))
+        want = f"{physio.lowest_intake_kcal(p):.0f}"
+        m = re.search(r"below ([\d,]+) calories a day the energy left", doc)
+        self.assertIsNotNone(m, "the intake floor sentence is gone")
+        self.assertEqual(m.group(1), want,
+                         "the document's intake floor is not the enforced one")
+
+    def test_the_floor_is_not_a_fraction_of_maintenance(self):
+        """Guards against the old rule coming back by coincidence."""
+        import audit, physio, os
+        here = os.path.dirname(os.path.abspath(__file__))
+        p = audit.load(os.path.join(here, "profiles/example-a.json"))
+        tdee = physio.tdee(p)
+        self.assertGreater(physio.lowest_intake_kcal(p), 0.75 * tdee,
+                           "if these ever coincide this test proves nothing")
+
+    def test_one_definition_of_the_training_cost(self):
+        """energy_availability and lowest_intake_kcal must price training the
+        same way, or the floor printed is not the floor checked."""
+        import audit, physio, os
+        here = os.path.dirname(os.path.abspath(__file__))
+        p = audit.load(os.path.join(here, "profiles/example-a.json"))
+        floor = physio.lowest_intake_kcal(p)
+        ea, _ = physio.energy_availability(p, floor)
+        self.assertAlmostEqual(ea, physio.EA_FLOOR, places=1)

@@ -276,7 +276,8 @@ class GoalsOnlyTighten(unittest.TestCase):
         name = o.pop("_profile", "example-a")
         p = audit.load(os.path.join(HERE, f"profiles/{name}.json"))
         plan = audit.load(os.path.join(HERE, "plans/example-a.json"))
-        foods = strip(audit.load(os.path.join(HERE, "data/foods-india-egg-dairy.json")))
+        foods = audit.load_foods(os.path.join(HERE, "data/foods-india-egg-dairy.json"),
+                                 os.path.join(HERE, "data/ingredients.json"))[0]
         lib = strip(audit.load(os.path.join(HERE, "data/exercises-home-gym.json")))
         v, _ = audit.run(dict(p, goals=goals, **o), plan, foods, lib)
         return set(v)
