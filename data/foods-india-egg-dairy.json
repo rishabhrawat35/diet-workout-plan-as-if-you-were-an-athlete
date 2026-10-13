@@ -214,11 +214,11 @@
       "egg",
       "perishable"
     ],
-    "made_of": "the white of one large egg, 33 g, yolk discarded",
+    "made_of": "the white of one Indian hen's egg, 29 g, yolk discarded; the white is roughly two thirds of the egg",
     "derived_from": [
       [
         "egg white",
-        33
+        29
       ]
     ]
   },
@@ -231,11 +231,11 @@
     "tags": [
       "egg"
     ],
-    "made_of": "one large egg of 50 g, boiled in the shell; boiling does not change the macros",
+    "made_of": "one Indian hen's egg, 44 g of egg without the shell; boiling does not change the macros",
     "derived_from": [
       [
         "whole egg",
-        50
+        44
       ]
     ]
   },

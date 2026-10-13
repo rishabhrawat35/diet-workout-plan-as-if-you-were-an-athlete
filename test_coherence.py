@@ -164,3 +164,51 @@ class EveryServing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Swaps(unittest.TestCase):
+    """People describe their food with alternatives in it: paneer at dinner
+    most nights, eggs when there is no paneer. Written as prose that would
+    drift from the numbers, exactly as the supplements table did, so it is data
+    and the two sides are checked."""
+
+    PLAN = {
+        "day": {"20:30 dinner": [["raw paneer", 50]]},
+        "day_rest": {"20:30 dinner": [["raw paneer", 50]]},
+        "swaps": [{"food": "raw paneer", "qty": 50,
+                   "with": [["boiled egg", 2], ["egg white", 2]]}],
+    }
+
+    def problems(self, plan):
+        return coherence.swap_problems(plan, FOODS)
+
+    def test_a_fair_swap_is_accepted(self):
+        self.assertEqual(self.problems(copy.deepcopy(self.PLAN)), [])
+
+    def test_too_little_food_on_the_other_side_is_reported(self):
+        pl = copy.deepcopy(self.PLAN)
+        pl["swaps"][0]["with"] = [["egg white", 2]]
+        self.assertTrue(self.problems(pl))
+
+    def test_too_much_food_on_the_other_side_is_reported(self):
+        pl = copy.deepcopy(self.PLAN)
+        pl["swaps"][0]["with"] = [["boiled egg", 6], ["egg white", 6]]
+        self.assertTrue(self.problems(pl))
+
+    def test_a_food_that_does_not_exist_is_reported(self):
+        for key, val in (("food", "tofu"), ("with", [["tofu", 1]])):
+            pl = copy.deepcopy(self.PLAN)
+            pl["swaps"][0][key] = val
+            self.assertTrue(self.problems(pl), key)
+
+    def test_swapping_out_a_food_no_day_serves_is_reported(self):
+        pl = copy.deepcopy(self.PLAN)
+        pl["swaps"] = [{"food": "curd", "qty": 1, "with": [["curd", 1]]}]
+        self.assertTrue(any("no day" in m for _, m in self.problems(pl)))
+
+    def test_the_tolerance_is_not_so_wide_it_passes_anything(self):
+        """A check that accepts every pair is not a check."""
+        pl = copy.deepcopy(self.PLAN)
+        pl["swaps"][0]["with"] = [["boiled egg", 3], ["egg white", 3]]
+        self.assertTrue(self.problems(pl),
+                        "234 calories for 148 should not count as a swap")

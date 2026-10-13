@@ -194,3 +194,56 @@ repository, with eight checks, run against every plan in the repo and not only
 the one being worked on. Check 5 evaluates every multiplication the document
 prints and compares it with the total beside it, which is the only way a printed
 calculation is worth printing.
+
+## The egg, priced three ways wrong
+
+Three corrections in one conversation, each from the reader rather than a test.
+
+**Half his eggs are whites.** The plan counted whole eggs. At 44 g an Indian
+whole egg is 63 calories for 5.5 g of protein; its white is 15 calories for
+3.2 g. So a white buys protein at 4.8 calories a gram against 11.3 for a whole
+egg, and eating half and half frees about 190 calories a day at the same
+protein. Nothing in the engine was wrong here -- the plan was simply built from
+a food the person does not eat.
+
+**Indian eggs are smaller.** The ingredient table is right for a USDA large
+egg, which is 50 g of egg without the shell. An Indian egg as sold is about
+50 g including shell, so roughly 44 g edible. Every egg is 8.6 calories and
+0.76 g of protein lighter than the plan said, which across a dozen eggs a day
+is 103 calories. `boiled egg` and `egg white` now derive from 44 g and 29 g,
+and `test_nutrition.MadeOfAgreesWithTheRecipe` caught the first attempt at this
+because the sentence said "a 50 g egg as sold" while the recipe used 44 -- the
+check was written for exactly that disagreement and found it on its first real
+use.
+
+**Searching instead of reasoning.** Asked to spread the eggs through the day,
+the obvious move was to enumerate combinations and keep the ones that cleared
+every floor. That produced a plan with eighteen eggs a day at 2.53 g of protein
+per kg, because the constraint set has no upper bound on protein and "most
+eggs" was the tiebreaker. The constraints were all satisfied and the answer was
+absurd.
+
+Reasoning in order gives ten to twelve: the two drinks supply 93 g of protein
+before any solid food, 54 per cent of the target; buy the fibre first, because
+it is scarce and the cheapest sources carry protein too; then size the eggs to
+the 45 g of protein still wanted. A search needs an objective, and a plan that
+merely satisfies every constraint is not the same as a good plan.
+
+## A swap is data, not prose
+
+Dinner was described as paneer most nights and eggs when there is no paneer.
+Written as a sentence that would drift from the numbers -- the supplements
+defect again -- so `swaps` is a plan field naming the food, the quantity and
+what replaces it. The document computes both sides, and `coherence.swap_problems`
+refuses a pair more than 15 per cent apart on calories, because past that the
+reader is being told to eat a different amount of food rather than a different
+food.
+
+## The engine learned a person's name
+
+`coherence.swap_problems` shipped with a docstring naming the individual the
+plan was for. `test_physio.NoPersona` exists for precisely this and failed on
+the next run. The engine is meant to be general, and a module that explains
+itself by referring to one person is not. Three test docstrings had the same
+problem and were rewritten; the only remaining occurrence of the name is the
+banned-word list in the test that enforces its absence.

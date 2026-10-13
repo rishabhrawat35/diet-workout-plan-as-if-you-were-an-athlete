@@ -89,8 +89,8 @@ def check(doc, p, plan, foods, lib, acts, ing):
 
     # 5 -- every multiplication the document prints comes out
     #
-    # redacted asked for the calculation and not only the answer. A printed
-    # multiplication that does not come out is worse than none at all.
+    # A printed multiplication that does not come out is worse than no
+    # multiplication at all, so each one is evaluated here.
     wrong, seen = [], 0
     for cell in re.findall(r"\|\s*([^|]*?\sx\s[^|]*?=[^|]*?)\s*\|", doc):
         left, right = cell.split("=")

@@ -156,7 +156,7 @@ class RenderedDocument(unittest.TestCase):
                     msg=f"{label} {what}: rows sum to {got}, total says {want}")
 
     def test_every_cell_that_shows_its_working_is_arithmetically_right(self):
-        """redacted asked for the calculation, not just the answer. A printed
+        """A reader asked for the calculation, not just the answer. A printed
         multiplication that does not come out is worse than no multiplication,
         so each one is evaluated and compared with the total beside it."""
         FRACTION = {"\u00bd": 0.5, "\u00bc": 0.25, "\u00be": 0.75,
@@ -251,8 +251,9 @@ class RestDayDiff(unittest.TestCase):
 
 
 class RotationList(unittest.TestCase):
-    """The document told redacted to rotate his sabji in a plan with no sabji in
-    it, because the list was built from the food file rather than the plan."""
+    """The document told a reader to rotate their sabji in a plan with no
+    sabji in it, because the list was built from the food file rather than the
+    plan."""
 
     def test_it_only_offers_foods_the_plan_serves(self):
         import audit, coherence, os, subprocess, sys

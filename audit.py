@@ -94,6 +94,7 @@ def run(p, plan, foods, lib, acts=None):
                            f"checks read the plan; the calorie target reads the "
                            f"profile."))
     v += coherence.supplement_problems(plan, foods)
+    v += coherence.swap_problems(plan, foods)
     v += coherence.rep_range_problems(plan["week"], p["age"])
     lo, hi = physio.volume_bounds(p)
     pmin = physio.priority_min_sets(p)

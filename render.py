@@ -188,6 +188,22 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
         w(f"| {s_['item']} | {dose} | {s_['when']} |")
     w("")
 
+    if plan.get("swaps"):
+        w("If a food is not there:")
+        w("")
+        w("| Instead of | Eat | Calories | Protein |")
+        w("|---|---|---|---|")
+        for s_ in plan["swaps"]:
+            a = units.macros(s_["qty"], foods[s_["food"]])
+            b = [0.0] * 5
+            for n, q in s_["with"]:
+                for i, x in enumerate(units.macros(q, foods[n])):
+                    b[i] += x
+            w(f"| {units.amount(s_['food'], s_['qty'], foods[s_['food']])} "
+              f"| {units.join_words([units.amount(n, q, foods[n]) for n, q in s_['with']])} "
+              f"| {a[0]:.0f} becomes {b[0]:.0f} | {a[1]:.1f} g becomes {b[1]:.1f} g |")
+        w("")
+
     mark("blocks")
     w("## The 24 weeks")
     w("")

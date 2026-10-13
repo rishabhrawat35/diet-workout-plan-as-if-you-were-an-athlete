@@ -320,6 +320,52 @@ def _every_serving(plan):
         yield "floor day", "the floor day", n, q
 
 
+# A swap is only a swap if the two sides are close. 15 per cent of the original
+# is the line: past that the reader is being told to eat a different amount of
+# food, not a different food.
+SWAP_TOLERANCE = 0.15
+
+
+def swap_problems(plan, foods):
+    """A stated swap must actually be one.
+
+    People describe their food with alternatives in it: paneer at dinner most
+    nights, eggs when there is no paneer. That belongs in the document, and the
+    moment it is written as prose it can drift from the numbers -- which is
+    exactly what the supplements table did. So a swap is data: the food and
+    quantity it replaces, and the items that replace it. The document computes
+    both sides, and this refuses the pair if they are not interchangeable.
+    """
+    out = []
+    for s in plan.get("swaps", []):
+        name, qty = s["food"], s["qty"]
+        if name not in foods:
+            out.append(("coherence", f"A swap names the food {name!r}, which "
+                                     f"does not exist."))
+            continue
+        if not any(n == name for _, _, n, _ in _every_serving(plan)):
+            out.append(("coherence", f"A swap replaces {name!r} and no day of "
+                                     f"the plan serves it."))
+        a = [qty * v for v in foods[name]["per"]]
+        b = [0.0] * 5
+        for n, q in s["with"]:
+            if n not in foods:
+                out.append(("coherence", f"A swap offers {n!r}, which does not "
+                                         f"exist."))
+                break
+            for i, v in enumerate(foods[n]["per"]):
+                b[i] += q * v
+        else:
+            if a[0] and abs(b[0] - a[0]) / a[0] > SWAP_TOLERANCE:
+                out.append(("coherence",
+                    f"The swap offers {units.amount(name, qty, foods[name])} "
+                    f"at {a[0]:.0f} calories for "
+                    f"{units.join_words([units.amount(n, q, foods[n]) for n, q in s['with']])} "
+                    f"at {b[0]:.0f}. That is a different amount of food, not a "
+                    f"different food."))
+    return out
+
+
 def source_problems(day, foods, allowed):
     """A food from a protein source the person ruled out.
 
