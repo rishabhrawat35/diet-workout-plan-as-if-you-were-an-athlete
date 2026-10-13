@@ -248,3 +248,26 @@ class RestDayDiff(unittest.TestCase):
                         {"17:00 office": [["boiled egg", 2]]})
         self.assertTrue(any("Move" in x and "08:00" in x and "17:00" in x
                             for x in out), out)
+
+
+class RotationList(unittest.TestCase):
+    """The document told redacted to rotate his sabji in a plan with no sabji in
+    it, because the list was built from the food file rather than the plan."""
+
+    def test_it_only_offers_foods_the_plan_serves(self):
+        import audit, coherence, os, subprocess, sys
+        subprocess.run([sys.executable, "render.py",
+                        "--profile", "profiles/example-d-72f.json",
+                        "--plan", "plans/example-d.json",
+                        "--out", "/tmp/rot.md"],
+                       cwd=HERE, capture_output=True, check=True)
+        doc = open("/tmp/rot.md").read()
+        if "Rotate freely within:" not in doc:
+            return
+        line = doc.split("Rotate freely within:")[1].split("\n")[0]
+        plan = audit.load(os.path.join(HERE, "plans/example-d.json"))
+        served = {n for _, _, n, _ in coherence._every_serving(plan)}
+        for name, f in FOODS.items():
+            if f.get("category") and name not in served:
+                self.assertNotIn(name, line,
+                                 f"{name} is offered and the plan never serves it")

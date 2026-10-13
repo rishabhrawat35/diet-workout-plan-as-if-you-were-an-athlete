@@ -163,7 +163,13 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
     w(f"Last caffeine of the day: {physio.caffeine_cutoff_h_before_bed(p)} hours "
       f"before you go to bed.")
     w("")
-    cats = [(n, f["category"]) for n, f in foods.items() if f.get("category")]
+    # Only the foods this plan actually serves. The first version listed every
+    # category in the data file, so a plan with no sabji in it still told the
+    # reader to rotate their sabji -- the same mistake as the per-unit table,
+    # which read the data file where it should have read the plan.
+    served = {n for _, _, n, _ in coherence._every_serving(plan)}
+    cats = [(n, f["category"]) for n, f in foods.items()
+            if f.get("category") and n in served]
     if cats:
         w("Rotate freely within: " + "; ".join(
             f"{n} ({', '.join(c)})" for n, c in cats) + ".")
