@@ -116,8 +116,8 @@ was written, it passed, and nobody asked what would make it fail.
 
 ## The food table: four wrong vectors, and why no check could find them
 
-redacted read the itemised macro table and said he did not think it was correct. He
-was right about four foods, and the reason none of them had been caught matters
+A reader went through the itemised macro table and said he did not think it
+was correct. He was right about four foods, and the reason none of them had been caught matters
 more than the four.
 
 | Food | Said | Its own description comes to | Out by |
@@ -247,3 +247,68 @@ the next run. The engine is meant to be general, and a module that explains
 itself by referring to one person is not. Three test docstrings had the same
 problem and were rewritten; the only remaining occurrence of the name is the
 banned-word list in the test that enforces its absence.
+
+## Three leaks and a scan that could not see them
+
+The repository is public. Asked to check before a push, three things were in it
+that should not have been.
+
+| Where | What |
+|---|---|
+| `DEFECTS.md` | The first name of the person a plan was built for |
+| `profiles/example-e-68m.json` | The same vertebral levels the privacy test names as private, in a shipped example |
+| `nutrition.py`, `checkdoc.py` | Added this session, never added to the scan |
+
+`test_physio.NoPersona` exists to prevent exactly this and found none of them,
+because its file list was typed in: twelve names, chosen when the engine had
+twelve files. Every file added afterwards was outside the scan, and the scan
+reported success on what remained. A privacy check whose scope has to be
+remembered is a privacy check that goes stale.
+
+The list is now derived from `git ls-files`: every tracked `.py`, `.md` and
+`.json` except the test files, which have to name what they ban.
+`test_the_scan_covers_every_tracked_file` fails if that list comes back small or
+if any of the modules it should obviously cover is missing, so an empty scan
+cannot pass as a clean one. Planting the name in `DEFECTS.md`, an employer in
+`nutrition.py` and a vertebral level in the shipped example are all caught now;
+none of the three was before.
+
+The levels came out of the example profile rather than off the ban list. The
+engine matches injuries on the words "lumbar disc", so the levels were never
+load bearing — they were detail copied from a real person into a file meant to
+be generic, which is the thing the rule is about.
+
+## A field read for its truthiness and printed for its value
+
+`pair` carries the name of the exercise an alternated movement is paired with,
+and the document prints it: "lateral raise (alternate with standing calf
+raise)". Setting it to `true` instead put
+
+    cable triceps pushdown (alternate with True)
+
+into a finished plan. The audit passed. `checkdoc.py` passed. Every check that
+touched the field read it for truthiness — `sum(e["sets"] for e in exs if
+e.get("pair"))` — and only the renderer read its value, by which point there was
+nothing left to validate against.
+
+`coherence.pair_problems` now requires the value to be a string, to name an
+exercise present in that same session, and not to be the exercise itself. The
+third case is the one worth having: a pairing that points at itself is legal to
+every type check and means nothing on the gym floor.
+
+## The ledger asserted a set count for a plan it had not read
+
+Under the volume entry the document said:
+
+> this plan gives triceps 5.5 direct sets on purpose
+
+The plan gave triceps **zero** direct sets. The 5.5 was half-weight credit from
+three pressing exercises, and there was no triceps exercise anywhere in the
+week. A reader counted the exercises and found it.
+
+The sentence is now computed from `plan["week"]` by `ledger._below_the_range`,
+which names each muscle under the useful range and distinguishes the two cases
+the old text blurred: a muscle trained lightly on purpose, and a muscle with no
+direct work at all. Same defect as the supplements table and the per-unit
+figures before it — a number about the plan, typed next to the plan instead of
+read out of it.

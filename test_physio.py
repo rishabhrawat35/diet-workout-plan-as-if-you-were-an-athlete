@@ -332,30 +332,56 @@ class Myths(unittest.TestCase):
 class NoPersona(unittest.TestCase):
     """Nothing in the engine may be shaped around one individual."""
 
-    # Every module that could carry a person's details. units.py, ledger.py and
-    # severity.py were never covered here; resolve.py is gone.
-    CODE = ("physio.py", "coherence.py", "blocks.py", "contract.py",
-            "myths.py", "severity.py", "units.py", "ledger.py",
-            "audit.py", "render.py", "SKILL.md", "README.md")
+    # Every tracked file that could carry a person's details, worked out from
+    # the repository rather than listed by hand.
+    #
+    # The list used to be hardcoded, and three things escaped it: DEFECTS.md,
+    # which had the name of the person the plan was built for; nutrition.py and
+    # checkdoc.py, added later and never added here; and the shipped example
+    # profiles, which carried the same vertebral levels this test bans. A scope
+    # that has to be remembered is a scope that goes stale, so it is derived.
+    @staticmethod
+    def _tracked():
+        out = subprocess.run(["git", "ls-files"], cwd=HERE,
+                             capture_output=True, text=True)
+        if out.returncode != 0:
+            return []
+        keep = []
+        for f in out.stdout.split():
+            if os.path.basename(f).startswith("test_"):
+                continue        # the tests name what they ban, necessarily
+            if f.endswith((".py", ".md", ".json")):
+                keep.append(f)
+        return keep
 
     # Banned everywhere, no exceptions: health details, employer, home city,
     # local brands, the individual's name. None of these belong in a general
-    # engine or in its documentation.
+    # engine, in its documentation, or in a shipped example.
     PRIVATE = ("redacted", "redacted", "redacted", "redacted", "redacted", "redacted")
 
     # A public repository URL is not personal data, and install instructions
     # cannot be written without it. Banned in code, allowed in the README only.
     PUBLIC_HANDLE = ("rishabh",)
 
+    def test_the_scan_covers_every_tracked_file(self):
+        """If this finds nothing to scan, the test above proves nothing."""
+        files = self._tracked()
+        self.assertGreater(len(files), 20,
+                           "the file list came back empty or tiny, so the "
+                           "privacy scan was not actually looking at anything")
+        for expected in ("physio.py", "render.py", "DEFECTS.md", "README.md",
+                         "nutrition.py", "checkdoc.py"):
+            self.assertIn(expected, files, f"{expected} is not being scanned")
+
     def test_no_private_identifier_appears_anywhere(self):
-        for f in self.CODE:
+        for f in self._tracked():
             with open(os.path.join(HERE, f)) as fh:
                 text = fh.read().lower()
             for b in self.PRIVATE:
                 self.assertNotIn(b, text, f"{b} found in {f}")
 
     def test_the_repo_handle_stays_out_of_the_code(self):
-        for f in [c for c in self.CODE if c != "README.md"]:
+        for f in [c for c in self._tracked() if c != "README.md"]:
             with open(os.path.join(HERE, f)) as fh:
                 text = fh.read().lower()
             for b in self.PUBLIC_HANDLE:
@@ -363,7 +389,7 @@ class NoPersona(unittest.TestCase):
                                           f"carry the repository URL")
 
     def test_no_module_hardcodes_a_bodyweight_or_measurement(self):
-        for f in self.CODE:
+        for f in [c for c in self._tracked() if c.endswith(".py")]:
             with open(os.path.join(HERE, f)) as fh:
                 text = fh.read()
             for n in ("72.0", "88.5", "168.0"):

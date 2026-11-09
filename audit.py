@@ -122,6 +122,7 @@ def run(p, plan, foods, lib, acts=None):
                     v.append(("refusal", f"{day}: {e['name']} -- {why}."))
         v += [(k, f"{day}: {m}") for k, m in
               coherence.session_problems(exs, lib, p["equipment"], p["minutes"])]
+        v += [(k, f"{day}: {m}") for k, m in coherence.pair_problems(day, exs)]
         n = sum(e["sets"] for e in exs)
         pr = sum(e["sets"] for e in exs if e.get("pair"))
         mins = physio.session_minutes(p, n, pr)

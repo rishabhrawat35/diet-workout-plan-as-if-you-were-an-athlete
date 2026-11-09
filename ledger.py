@@ -170,9 +170,7 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
         f"Beginners grow on less and tolerate less. The {lo} set figure is the "
         f"lower end of the useful range, not a requirement: a muscle worked "
         f"indirectly by other lifts can sit below it.",
-        "Not a floor on every muscle. Enforcing one would add sets to triceps "
-        "and calves purely to reach a number, and this plan gives triceps 5.5 "
-        "direct sets on purpose.",
+        _below_the_range(plan, lo),
         "physio.volume_bounds")
 
     if physio.size_goals(p):
@@ -275,3 +273,39 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
             "Nothing in this plan broke a rule the checker enforces.", "", "audit.py")
 
     return e
+
+def _below_the_range(plan, lo):
+    """The muscles this plan leaves under the useful range, read off the plan.
+
+    This sentence used to be typed in: it claimed "this plan gives triceps 5.5
+    direct sets on purpose" while the plan gave triceps ZERO direct sets and
+    5.5 of half-weight credit from pressing. A reader counted the exercises,
+    found no triceps work at all, and the document was asserting a number about
+    a plan it had not looked at. So it is computed now, and the distinction
+    between a muscle trained lightly on purpose and one with no direct work at
+    all is stated rather than blurred.
+    """
+    direct, indirect = {}, {}
+    for exs in plan["week"].values():
+        for e in exs:
+            direct[e["muscle"]] = direct.get(e["muscle"], 0) + e["sets"]
+            for m in e.get("also", []):
+                indirect[m] = indirect.get(m, 0) + e["sets"] * 0.5
+    under = []
+    for m in sorted(set(direct) | set(indirect)):
+        tot = direct.get(m, 0) + indirect.get(m, 0)
+        if tot < lo:
+            under.append((m, direct.get(m, 0), indirect.get(m, 0), tot))
+    if not under:
+        return (f"Not a floor on every muscle, and this plan happens to keep "
+                f"every muscle at or above {lo} sets anyway.")
+    parts = []
+    for m, dd, ii, tot in under:
+        if dd == 0:
+            parts.append(f"{m} has no direct work at all and {ii:g} sets of "
+                         f"half-weight credit from other lifts")
+        else:
+            parts.append(f"{m} has {dd:g} direct sets and {ii:g} of credit, "
+                         f"{tot:g} in all")
+    return ("Not a floor on every muscle. Enforcing one would add sets purely "
+            "to reach a number. Below the range here: " + "; ".join(parts) + ".")

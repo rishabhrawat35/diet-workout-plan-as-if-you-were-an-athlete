@@ -212,3 +212,47 @@ class Swaps(unittest.TestCase):
         pl["swaps"][0]["with"] = [["boiled egg", 3], ["egg white", 3]]
         self.assertTrue(self.problems(pl),
                         "234 calories for 148 should not count as a swap")
+
+
+class Pairs(unittest.TestCase):
+    """`pair` carries the partner's name and the document prints it. Setting it
+    to `true` put "cable triceps pushdown (alternate with True)" into a
+    finished plan, and nothing objected: every check read the field for its
+    truthiness, and only the renderer read its value."""
+
+    DAY = [{"name": "lateral raise", "muscle": "delts", "sets": 2,
+            "reps": "12-15", "pair": "standing calf raise"},
+           {"name": "standing calf raise", "muscle": "calves", "sets": 4,
+            "reps": "8-12", "pair": "lateral raise"}]
+
+    def test_a_matched_pair_is_accepted(self):
+        self.assertEqual(coherence.pair_problems("D1", self.DAY), [])
+
+    def test_an_unpaired_exercise_is_accepted(self):
+        day = [{"name": "leg press", "muscle": "quads", "sets": 4,
+                "reps": "8-12"}]
+        self.assertEqual(coherence.pair_problems("D2", day), [])
+
+    def test_a_boolean_is_reported(self):
+        day = copy.deepcopy(self.DAY); day[0]["pair"] = True
+        out = coherence.pair_problems("D1", day)
+        self.assertTrue(out)
+        self.assertIn("not the name of an exercise", out[0][1])
+
+    def test_a_partner_not_in_the_session_is_reported(self):
+        day = copy.deepcopy(self.DAY); day[0]["pair"] = "bench press"
+        self.assertTrue(coherence.pair_problems("D1", day))
+
+    def test_pairing_with_itself_is_reported(self):
+        day = copy.deepcopy(self.DAY); day[0]["pair"] = "lateral raise"
+        out = coherence.pair_problems("D1", day)
+        self.assertTrue(any("with itself" in m for _, m in out))
+
+    def test_every_shipped_plan_pairs_cleanly(self):
+        import audit, os
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in ("example-a", "example-d"):
+            plan = audit.load(os.path.join(here, "plans", name + ".json"))
+            for day, exs in plan["week"].items():
+                self.assertEqual(coherence.pair_problems(day, exs), [],
+                                 f"{name} {day}")

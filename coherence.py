@@ -366,6 +366,35 @@ def swap_problems(plan, foods):
     return out
 
 
+def pair_problems(day, exercises):
+    """An alternated exercise must name a partner that is in the same session.
+
+    `pair` carries the partner's NAME, and the document prints it: "lateral
+    raise (alternate with standing calf raise)". Setting it to `true` instead
+    put the line "cable triceps pushdown (alternate with True)" into a finished
+    plan, and nothing objected -- not the audit, not the document checker. The
+    field was read for its truthiness everywhere that mattered and for its
+    value only at the point of printing.
+    """
+    out = []
+    names = {e["name"] for e in exercises}
+    for e in exercises:
+        pr = e.get("pair")
+        if not pr:
+            continue
+        if not isinstance(pr, str):
+            out.append(("coherence", f"{e['name']} is marked as alternated with "
+                                     f"{pr!r}, which is not the name of an "
+                                     f"exercise. `pair` carries the partner's "
+                                     f"name, and the document prints it."))
+        elif pr not in names:
+            out.append(("coherence", f"{e['name']} is alternated with {pr!r}, "
+                                     f"which is not in {day}."))
+        elif pr == e["name"]:
+            out.append(("coherence", f"{e['name']} is alternated with itself."))
+    return out
+
+
 def source_problems(day, foods, allowed):
     """A food from a protein source the person ruled out.
 
