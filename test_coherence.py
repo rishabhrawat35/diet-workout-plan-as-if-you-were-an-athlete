@@ -182,8 +182,11 @@ class Swaps(unittest.TestCase):
     def problems(self, plan):
         return coherence.swap_problems(plan, FOODS)
 
-    def test_a_fair_swap_is_accepted(self):
-        self.assertEqual(self.problems(copy.deepcopy(self.PLAN)), [])
+    def test_a_swap_matching_calories_only_is_caught_on_protein(self):
+        """This was the "fair swap" the first version accepted: 50 g of paneer
+        for two eggs and two whites is 5 per cent out on calories and 90 per
+        cent out on protein."""
+        self.assertTrue(self.problems(copy.deepcopy(self.PLAN)))
 
     def test_too_little_food_on_the_other_side_is_reported(self):
         pl = copy.deepcopy(self.PLAN)
@@ -256,3 +259,39 @@ class Pairs(unittest.TestCase):
             for day, exs in plan["week"].items():
                 self.assertEqual(coherence.pair_problems(day, exs), [],
                                  f"{name} {day}")
+
+
+class SwapAxis(unittest.TestCase):
+    """Calories alone were checked, so a swap offering 80 g of paneer at 14.6 g
+    of protein for eggs at 26.1 g passed: within 2 per cent on calories, 78 per
+    cent out on protein. Some foods cannot match on both -- paneer costs about
+    16 calories per gram of protein and an egg pair about 9 -- so a swap may
+    name the axis it holds, and the one it does not is printed."""
+
+    BASE = {"day": {"20:30 dinner": [["raw paneer", 80]]},
+            "day_rest": {"20:30 dinner": [["raw paneer", 80]]}}
+
+    def problems(self, swaps):
+        plan = copy.deepcopy(self.BASE); plan["swaps"] = swaps
+        return coherence.swap_problems(plan, FOODS)
+
+    def test_the_protein_blowout_that_shipped_is_caught(self):
+        out = self.problems([{"food": "raw paneer", "qty": 80,
+                              "with": [["boiled egg", 3], ["egg white", 3]]}])
+        self.assertTrue(out)
+        self.assertIn("protein", out[0][1])
+
+    def test_a_protein_matched_swap_is_accepted(self):
+        self.assertEqual(self.problems([{"food": "raw paneer", "qty": 80,
+                                         "with": [["boiled egg", 2], ["egg white", 1]],
+                                         "matches": "protein"}]), [])
+
+    def test_a_protein_matched_swap_that_does_not_match_protein_is_caught(self):
+        self.assertTrue(self.problems([{"food": "raw paneer", "qty": 80,
+                                        "with": [["boiled egg", 1]],
+                                        "matches": "protein"}]))
+
+    def test_an_unknown_axis_is_refused(self):
+        out = self.problems([{"food": "raw paneer", "qty": 80,
+                              "with": [["boiled egg", 2]], "matches": "fibre"}])
+        self.assertTrue(any("not 'calories' or 'protein'" in m for _, m in out))

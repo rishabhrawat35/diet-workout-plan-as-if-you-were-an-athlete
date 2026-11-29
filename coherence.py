@@ -356,13 +356,48 @@ def swap_problems(plan, foods):
             for i, v in enumerate(foods[n]["per"]):
                 b[i] += q * v
         else:
+            swapped = units.join_words(
+                [units.amount(n, q, foods[n]) for n, q in s["with"]])
+            # Some foods cannot be swapped on both axes. Paneer costs about 16
+            # calories per gram of protein and an egg pair about 9, so no number
+            # of eggs matches 80 g of paneer on calories and protein at once.
+            # A swap may say which axis it holds; the document then prints both
+            # figures and names the one that moves, instead of implying that
+            # the two are interchangeable.
+            axis = s.get("matches")
+            if axis == "protein":
+                if a[1] and abs(b[1] - a[1]) / a[1] > SWAP_TOLERANCE:
+                    out.append(("coherence",
+                        f"The swap says it matches on protein and does not: "
+                        f"{units.amount(name, qty, foods[name])} gives "
+                        f"{a[1]:.1f} g and {swapped} gives {b[1]:.1f} g."))
+                continue
+            if axis == "calories":
+                if a[0] and abs(b[0] - a[0]) / a[0] > SWAP_TOLERANCE:
+                    out.append(("coherence",
+                        f"The swap says it matches on calories and does not: "
+                        f"{a[0]:.0f} against {b[0]:.0f}."))
+                continue
+            if axis is not None:
+                out.append(("coherence", f"A swap says it matches on {axis!r}, "
+                                         f"which is not 'calories' or 'protein'."))
+                continue
             if a[0] and abs(b[0] - a[0]) / a[0] > SWAP_TOLERANCE:
                 out.append(("coherence",
                     f"The swap offers {units.amount(name, qty, foods[name])} "
-                    f"at {a[0]:.0f} calories for "
-                    f"{units.join_words([units.amount(n, q, foods[n]) for n, q in s['with']])} "
-                    f"at {b[0]:.0f}. That is a different amount of food, not a "
-                    f"different food."))
+                    f"at {a[0]:.0f} calories for {swapped} at {b[0]:.0f}. That is "
+                    f"a different amount of food, not a different food."))
+            # Calories alone were checked, and that let through a swap offering
+            # 80 g of paneer at 14.6 g of protein for eggs at 26.1 g -- within
+            # 2 per cent on calories and 78 per cent out on protein. A swap that
+            # holds the calorie target and rewrites the macros is not a swap.
+            elif a[1] and abs(b[1] - a[1]) / a[1] > SWAP_TOLERANCE:
+                out.append(("coherence",
+                    f"The swap matches on calories and not on protein: "
+                    f"{units.amount(name, qty, foods[name])} gives {a[1]:.1f} g "
+                    f"and {swapped} gives {b[1]:.1f} g. Pick an amount that "
+                    f"matches both, or the day's protein moves whenever the "
+                    f"swap is used."))
     return out
 
 

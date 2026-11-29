@@ -312,3 +312,90 @@ the old text blurred: a muscle trained lightly on purpose, and a muscle with no
 direct work at all. Same defect as the supplements table and the per-unit
 figures before it — a number about the plan, typed next to the plan instead of
 read out of it.
+
+## RCA: a reader said the output was not right, and was right three times
+
+The challenge was four claims: the skill was not run in order, the workouts and
+reps never change, the later pages were never worked on, and the calorie and
+protein sums are wrong. Three of the four held.
+
+### The sums are right, and here is why that needed proving separately
+
+Every check in this repository computes with the engine's own functions. A bug
+in `units.printed_totals` or `audit.food_totals` would make `audit.py`,
+`checkdoc.py` and the test suite all agree with it, and all report success. So
+the arithmetic was re-derived by a throwaway script importing nothing but `json`
+and `re`: each food's per-unit vector rebuilt from `data/ingredients.json` by
+hand, each row summed, each day summed two ways (exact, and as the sum of the
+printed rows), and the floors recomputed from Mifflin-St Jeor, 1.9 g/kg,
+0.6 g/kg and 14 g per 1000 kcal. Fourteen vectors, both days and all four floors
+matched the document exactly.
+
+That is worth doing once per challenge and worth never skipping. A verification
+that shares code with the thing it verifies proves only that the code is
+self-consistent.
+
+### The document printed a formula it did not use
+
+In the appendix:
+
+    - Basal rate 1759 calories, from the Mifflin-St Jeor equation...
+    - Activity multiplier 1.45, built from a desk job, 5 training days...
+    - Total daily requirement 2354 calories.
+
+1759 x 1.45 is 2551. This person's maintenance is measured, not calculated, and
+four pages earlier the same document says so: "2192 measured, plus what you do
+outside the gym. The formula is not used here."
+
+This is the defect commit c28dbca fixed on 9 October. It was fixed in
+`ledger.py`, which prints the Energy entry, and not in `render.py`, which prints
+the same facts again in "Where the numbers come from". Nothing tied the two
+printers together, so one was corrected and the other kept its copy. Both now
+call `ledger.maintenance_lines`.
+
+Checks 1 to 5 all passed on that document. None of them reads two numbers
+presented as a product.
+
+### The same gap existed in the formula branch
+
+`checkdoc.py` check 6, written for the above, immediately failed both shipped
+example plans. Their maintenance does come from the formula, and basal x
+multiplier was still short of the stated requirement -- by 71 calories for
+example-a -- because activities the person lists are priced and added on top,
+and no line said so. The arithmetic chain now closes in print: basal x
+multiplier = a stated product, product + what was added outside the gym = the
+requirement, and check 6 verifies each link.
+
+### A swap matched on calories and rewrote the macros
+
+The document offered 80 g of paneer for three eggs and three whites:
+
+| | Paneer | Eggs |
+|---|---|---|
+| Calories | 237 | 234 |
+| Protein | 14.6 g | 26.1 g |
+
+Two per cent apart on calories, 78 per cent apart on protein, and
+`coherence.swap_problems` tested calories only.
+
+No quantity of eggs fixes it: paneer costs about 16 calories per gram of
+protein and a whole-egg-plus-white pair about 9, so the two cannot match on both
+axes at any size. A swap may now declare `"matches": "protein"` or
+`"calories"`; the check enforces that axis, and the document prints both figures
+and names the one that moves -- "237 becomes 141, 14.6 g becomes 14.2 g, -96
+calories". The old test called the paneer-for-eggs pair a "fair swap", so the
+test was encoding the defect; it now asserts the pair is caught.
+
+### The training week does not change, and the engine cannot change it
+
+`plan["week"]` is one week of five days. Its exercise entries carry `name`,
+`muscle`, `sets`, `reps`, `pair` and `also` -- and no week or block field. The
+same 28 exercises at the same sets and reps are printed for week 1 and week 24.
+Progression is by load, and the engine never records a load, so nothing in the
+plan or the document differs between a reader's second week and their seventh
+beyond one instruction row in the calendar.
+
+This is not a bug in a check. It is the shape of the engine: it builds one plan
+and audits it, and has no concept of a plan over time. The reader noticing it at
+week 7 with a stubborn muscle is the first real test of that design, and it
+failed the test.

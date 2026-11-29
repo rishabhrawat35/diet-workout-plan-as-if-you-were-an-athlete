@@ -105,7 +105,46 @@ def check(doc, p, plan, foods, lib, acts, ing):
     ok(5, f"every printed multiplication comes out ({seen} checked)",
        "; ".join(wrong))
 
-    # 6 -- the per-unit table matches the foods the engine used
+    # 6 -- the document never sets out a formula it did not use
+    #
+    # It printed "Basal rate 1759", "Activity multiplier 1.45" and "Total daily
+    # requirement 2354" for a person whose maintenance was measured, not
+    # calculated. 1759 x 1.45 is 2551. The same document said four pages
+    # earlier that the formula was not used. Checks 1 to 5 all passed, because
+    # none of them reads two numbers presented as a product.
+    wrong = []
+    basal = re.search(r"[Bb]asal rate ([\d,]+) calories", doc)
+    mult = re.search(r"[Aa]ctivity multiplier ([\d.]+)", doc)
+    req = re.search(r"[Tt]otal daily requirement ([\d,]+) calories", doc)
+    if basal and mult and req:
+        b = float(basal.group(1).replace(",", ""))
+        f_ = float(mult.group(1))
+        r = float(req.group(1).replace(",", ""))
+        # The chain the document has to close: basal x multiplier = the stated
+        # product, and that product plus anything listed outside the gym = the
+        # requirement. Each link is printed, so each link is checked.
+        giving = re.search(r"giving ([\d,]+)", doc)
+        added = re.search(r"outside the gym adds ([+-]?[\d,]+)", doc)
+        if not giving:
+            wrong.append(f"a basal rate of {b:.0f} and a multiplier of {f_} are "
+                         f"printed without their product, so the reader cannot "
+                         f"see how {r:.0f} was reached")
+        else:
+            g = float(giving.group(1).replace(",", ""))
+            if abs(b * f_ - g) > 2:
+                wrong.append(f"{b:.0f} x {f_} is {b*f_:.0f}, and the document "
+                             f"says {g:.0f}")
+            extra = float(added.group(1).replace(",", "").replace("+", "")) if added else 0.0
+            if abs(g + extra - r) > 2:
+                wrong.append(f"{g:.0f} plus {extra:+.0f} is {g+extra:.0f}, and "
+                             f"the requirement is given as {r:.0f}")
+    if p.get("measured_tdee_kcal") and mult:
+        wrong.append("maintenance is measured for this person, and the document "
+                     "still presents an activity multiplier as how it was "
+                     "arrived at")
+    ok(6, "no formula is set out that was not used", "; ".join(wrong))
+
+    # 7 -- the per-unit table matches the foods the engine used
     used, drift = [], []
     for _, _, n, _ in coherence._every_serving(plan):
         if n not in used:
@@ -120,14 +159,14 @@ def check(doc, p, plan, foods, lib, acts, ing):
             if abs(float(cell) - foods[n]["per"][i]) > 1e-6:
                 drift.append(f"{n} column {i} prints {cell}, engine has "
                              f"{foods[n]['per'][i]}")
-    ok(6, "the per-unit table matches the engine", "; ".join(drift))
+    ok(7, "the per-unit table matches the engine", "; ".join(drift))
 
     # 7 -- every food used names a reference
     unsourced = [n for n in used if not nutrition.sources(foods[n], ing)]
-    ok(7, "every food names a reference", "; ".join(unsourced))
+    ok(8, "every food names a reference", "; ".join(unsourced))
 
     # 8 -- the engine found nothing and the document claims nothing
-    ok(8, "no violations", "; ".join(k for k, _ in v))
+    ok(9, "no violations", "; ".join(k for k, _ in v))
     return bad
 
 

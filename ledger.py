@@ -309,3 +309,47 @@ def _below_the_range(plan, lo):
                          f"{tot:g} in all")
     return ("Not a floor on every muscle. Enforcing one would add sets purely "
             "to reach a number. Below the range here: " + "; ".join(parts) + ".")
+
+def maintenance_lines(p, tdee):
+    """How the maintenance figure was arrived at, as document bullets.
+
+    One function, because this was printed in two places and fixed in one. On
+    9 October the Energy entry below was corrected to say that a measured
+    figure replaces the formula. The same facts are also listed in the
+    document's "Where the numbers come from" section, which kept printing
+
+        Basal rate 1759 calories
+        Activity multiplier 1.45
+        Total daily requirement 2354 calories
+
+    for a person whose maintenance never went through that formula: 1759 x 1.45
+    is 2551. One document said the formula was not used and then set out its
+    parts, and a reader multiplying them got a third number. The fix landed in
+    one printer and not the other because nothing tied them together.
+    """
+    if p.get("measured_tdee_kcal"):
+        added = tdee - float(p["measured_tdee_kcal"])
+        return [f"Maintenance {tdee:.0f} calories, measured rather than "
+                f"calculated: {float(p['measured_tdee_kcal']):.0f} from your own "
+                f"weight and intake over five weeks, plus {added:.0f} for what "
+                f"you added outside the gym afterwards.",
+                f"The Mifflin-St Jeor equation and its activity multiplier are "
+                f"not used for you. They would have said "
+                f"{physio.bmr(p) * physio.activity_factor(p):.0f}, which is "
+                f"{physio.bmr(p) * physio.activity_factor(p) - tdee:+.0f} against "
+                f"what you actually burn."]
+    formula = physio.bmr(p) * physio.activity_factor(p)
+    lines = [f"Basal rate {physio.bmr(p):.0f} calories, from the Mifflin-St Jeor "
+             f"equation using sex, weight, height and age.",
+             f"Activity multiplier {physio.activity_factor(p)}, built from a "
+             f"{JOB_WORDS[p['job']]} job, {p['days']} training days and "
+             f"{p['steps']} steps a day, giving {formula:.0f}."]
+    # Anything the person listed outside the gym is priced and added on top of
+    # the formula. Without this line the document showed a basal rate and a
+    # multiplier whose product was 71 calories short of the requirement printed
+    # beside them, and a reader with a calculator found the gap.
+    added = tdee - formula
+    if abs(added) >= 1:
+        lines.append(f"What you listed outside the gym adds {added:+.0f}, "
+                     f"for {tdee:.0f}.")
+    return lines

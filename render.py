@@ -191,17 +191,25 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
     if plan.get("swaps"):
         w("If a food is not there:")
         w("")
-        w("| Instead of | Eat | Calories | Protein |")
-        w("|---|---|---|---|")
+        w("| Instead of | Eat | Calories | Protein | What moves |")
+        w("|---|---|---|---|---|")
         for s_ in plan["swaps"]:
             a = units.macros(s_["qty"], foods[s_["food"]])
             b = [0.0] * 5
             for n, q in s_["with"]:
                 for i, x in enumerate(units.macros(q, foods[n])):
                     b[i] += x
+            axis = s_.get("matches")
+            if axis == "protein":
+                moves = f"{b[0]-a[0]:+.0f} calories"
+            elif axis == "calories":
+                moves = f"{b[1]-a[1]:+.1f} g protein"
+            else:
+                moves = "nothing worth noting"
             w(f"| {units.amount(s_['food'], s_['qty'], foods[s_['food']])} "
               f"| {units.join_words([units.amount(n, q, foods[n]) for n, q in s_['with']])} "
-              f"| {a[0]:.0f} becomes {b[0]:.0f} | {a[1]:.1f} g becomes {b[1]:.1f} g |")
+              f"| {a[0]:.0f} becomes {b[0]:.0f} | {a[1]:.1f} g becomes {b[1]:.1f} g "
+              f"| {moves} |")
         w("")
 
     mark("blocks")
@@ -443,10 +451,10 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
 
     w("## Where the numbers come from")
     w("")
-    w(f"- Basal rate {physio.bmr(p):.0f} calories, from the Mifflin-St Jeor "
-      f"equation using sex, weight, height and age.")
-    w(f"- Activity multiplier {physio.activity_factor(p)}, built from a desk job, "
-      f"{p['days']} training days and {p['steps']} steps a day.")
+    # Shared with the ledger's Energy entry, so the two cannot disagree about
+    # whether the formula was used.
+    for line in ledger.maintenance_lines(p, s["tdee"]):
+        w(f"- {line}")
     w(f"- Total daily requirement {s['tdee']:.0f} calories. Eating "
       f"{tk:.0f} is a deficit of {s['tdee']-tk:.0f} a day, which is "
       f"{s['loss']:.2f} kg a week against a cap of "
