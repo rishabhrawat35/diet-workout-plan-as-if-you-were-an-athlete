@@ -358,7 +358,11 @@ Most of these exist because something shipped broken first.
 | `topdf.py` | The document into a PDF |
 | `SKILL.md` | What Claude follows to run all of it |
 | `DEFECTS.md` | Every defect found in this engine, including the ones it wrongly claimed to have fixed |
+| `MIGRATION.md` | How the engine reached this shape, and why it has no orchestrator |
 | `data/` | Food, exercise, activity and ingredient lists. Swap these rather than the code |
+| `profiles/` | One file per person: the intake answers every number is computed from |
+| `plans/` | One file per person: the training week and the eating day |
+| `checkins/` | One file per person: the weekly record, one row a week |
 
 ---
 
