@@ -1,110 +1,235 @@
 # 🏋️ Trainer
 
-**A gym and diet plan that gets reviewed before it reaches you.**
+*A gym and diet plan that argues with itself before it reaches you.*
 
-Runs on your laptop. No account, no subscription, no internet needed.
+**Every number in this engine records where it came from, which population it was measured on, and whether that is firm enough to refuse your plan over.** It runs on your laptop, and it needs no account, no subscription, no internet connection and no AI model.
 
 <p align="center">
-  <img src="docs/real-plan-1.png" width="420" alt="Page one: the training week, every exercise with sets and reps">
-  <img src="docs/real-plan-2.png" width="420" alt="Page two: food with quantities, supplements, the 24 week calendar, and what to measure">
+  <img src="docs/real-plan-1.png" width="420" alt="Page one of a rendered plan: the training week, every exercise with sets and reps">
+  <img src="docs/real-plan-2.png" width="420" alt="Page two: food with household quantities, supplements, the 24 week calendar, and what to measure">
 </p>
 
-<p align="center"><i>👆 This is the whole thing. A real plan someone is following, name blacked out, nothing else changed.</i></p>
+<p align="center"><i>Pages one and two of the document <code>render.py</code> writes for <code>profiles/example-a.json</code>.</i></p>
+
+```bash
+python3 audit.py --profile profiles/example-a.json --plan plans/example-a.json
+```
+
+```
+AUDIT -- Example A — 30, returning after a back injury
+
+  TDEE 2767   weekly average intake 2253   loss 0.47 kg/wk (cap 0.6)
+  training day    2283 kcal  176.4 g protein (2.20 g/kg)    81 F   216 C  33.7 fibre
+  rest day        2178 kcal  175.1 g protein (2.19 g/kg)    80 F   189 C  30.7 fibre
+  weekly sets: calves 20  back 16  chest 14  delts 13  glutes 12  biceps 11  core 8  quads 7  hamstrings 7  triceps 6
+
+PASS  no violations
+```
 
 ---
 
-## 📄 What you get
+## 📄 What the document contains
 
-**Pages 1 and 2 — what to do.** Print these two and put them on your desk.
+The plan is one document of eighteen pages. Nine sections state what to do, and nine state why.
 
-- Every exercise, sets and reps, for each day of the week
-- Every meal with real quantities: 2 roti, 1 katori dal, 250 ml milk
-- Supplements, doses, and what time of day
-- All 24 weeks, and what changes in each block
-- What to measure, how often, and what to do when the number moves
-- What you can do outside the gym, in your order, and what each adds
-- What to do on a day with no gym session
-
-**Pages 3 and 4 — why.** For when you want to check something.
-
-- Where every number came from
-- How strong the evidence is behind each rule
-- 19 things you have heard about training and diet, and whether they are true
-- What a plan cannot fix, and what to see a doctor about
-
-There is nothing else. No app to open, no streak to maintain, no notifications.
-
----
-
-## 🎯 It is built around you, not a template
-
-Twenty-six things about you change the numbers. Three of them are asked only
-of women:
-
-| About you | What it changes |
+| Sections | Contents |
 |---|---|
-| Sex | The calorie formula, healthy body fat range, rest between sets |
-| Age | Protein floor, protein per meal, how often you need a rest week, tendon and balance advice |
-| Weight and height | Everything downstream of calories |
-| Waist measurement | Whether you should be dieting, and the point to stop |
-| Hours of sleep | How often you need a rest week, when the diet break comes |
-| Years of training | Sets per muscle per week, floor and ceiling |
-| Days you can train | The split, and your daily calorie burn |
-| Minutes per session | How many exercises actually fit |
-| How busy your gym is | How long one set really takes |
-| What machines you have | Which exercises are possible at all |
-| Injuries | Which movements are removed, and why |
-| What you are training for | Size, strength, fat loss or endurance — each changes a different rule |
-| Whether you have had a long break | Whether the first four weeks are a ramp |
-| What you can do outside the gym | Your calorie burn, and what the plan tells you to protect first |
-| Pregnancy and weeks since birth | Whether a plan is written at all |
-| Menstrual status | The hormone section, the iron flag, and when to refer you to a clinician |
-| How many times a day you eat | How many sittings the plan is allowed to ask for |
-| Your job | Your calorie burn |
-| Daily step count | Your calorie burn |
-| Temperature where you keep lunch | What you can safely carry |
-| Fridge, cool bag, or nothing | Same |
-| Hours before you eat it | Same |
-| Which proteins you eat | What the meals are built from |
-| How much oil your kitchen uses | Whether your calorie number is real |
+| What to do | Every exercise with sets and reps per training day. Every meal in household quantities: 2 roti, 1 katori dal, 250 ml milk. Supplements with dose and timing. All 24 weeks. What to measure and what to do when it moves. What counts outside the gym, and what to do on a day with no session. |
+| Why | Every threshold applied, the number in force for you, its source and the population it was measured on. 19 claims with the answer and its confidence tier. What a plan cannot fix. |
 
-### 👥 The same code, two different people
+There is no app, no streak and no notification.
+
+---
+
+## 📊 Key numbers
+
+Every figure below was counted in this repository on 30 November 2026.
+
+| Count | What it tells you |
+|---|---|
+| 38 thresholds with recorded provenance | Nothing is enforced without a source on file |
+| 9 measured or official, 13 chosen in a supported range | How much rests on evidence |
+| 16 rules of thumb, 13 with no identifiable source | How much does not, stated rather than hidden |
+| 4 blocking and 4 advisory severity levels | Which problems stop a hand-over |
+| 26 intake questions for a woman, 23 for a man | How much is asked before anything is built |
+| 27 sections a plan must contain | One missing rejects the plan rather than shortening it |
+| 12 phrases that may never be printed | What it cannot tell you, whatever you ask |
+| 253 tests | What stops a fixed defect returning |
+
+---
+
+## 🎯 Every number names its own evidence
+
+`evidence.py` is the registry holding one entry per threshold. Two of its fields decide whether a breach stops your plan.
+
+- **Evidence decides whether a bound is enforced on its merits.** Its number has to be anchored in something, and the quantity it is compared against has to be measured rather than estimated.
+- **Consequence decides whether it is enforced anyway.** Where being wrong costs you your health, a thin number still earns precaution, and the document says so rather than implying somebody measured it.
+
+Evidence alone was not enough. Enforcing on it demoted the fat floor, the loss cap, the energy availability floor and the session bound, each defensibly, and together they passed a plan feeding 974 calories a day to a man training five times a week. [DEFECTS.md](DEFECTS.md) logs every defect found here, that one included.
+
+The appendix prints each threshold like this:
+
+```
+- **Energy availability floor** -- enforced as a precaution, not because the number is firm.
+    - In force for you: 30
+    - Source: Loucks & Thuma 2003, J Clin Endocrinol Metab 88:297. Adopted as a
+      quantitative cut-off by the ACSM female athlete triad position stand and the
+      IOC RED-S consensus statements.
+    - Measured on: 29 young, habitually sedentary, regularly menstruating women.
+      Five-day exposures in the early follicular phase, at 10, 20, 30 or 45 kcal
+      per kg of LEAN body mass against a fixed exercise cost. The measured outcome
+      was luteinising hormone pulsatility.
+```
+
+---
+
+## 🔍 How a plan gets checked
+
+Four review layers run over every plan, and they disagree on purpose.
+
+<details>
+<summary><b>Medical refusals and excluded movements</b></summary>
+
+| What it does | When |
+|---|---|
+| It refuses to write a plan at all | The reader is under 18, pregnant, under 12 weeks after giving birth, or 65 and over without medical clearance. |
+| It removes movements | 9 injury patterns map to 18 distinct movements, each carrying the mechanism it would aggravate. |
+| It refers the reader out | A plan cannot fix the thing, so it is passed on rather than planned around. |
+| It flags an injury it does not recognise | Nothing was excluded for it, and silence would be worse. |
+
+</details>
+
+<details>
+<summary><b>Nutrition floors and caps</b></summary>
+
+| What it does | When |
+|---|---|
+| It holds a protein floor | The floor rises with age, and again in an energy deficit. |
+| It caps protein in one sitting | More in a single meal stops helping past a point. |
+| It holds fat, fibre and fluid minimums | Each prints its own provenance. |
+| It caps the rate of weight loss | Losing faster costs muscle. |
+| It checks what the food pattern misses | Four pattern checks run, vitamin D is always flagged, and a food fix precedes a supplement. |
+| It checks carried food | What the reader packs has to be safe when they eat it, given their weather and storage. |
+
+</details>
+
+<details>
+<summary><b>Volume, session length and equipment</b></summary>
+
+| What it does | When |
+|---|---|
+| It holds a weekly set floor and ceiling | Both move with training age, and the ceiling covers every muscle. |
+| It checks a muscle named as a goal | A goal naming a muscle the plan does not train is refused. |
+| It predicts session length | Sets multiplied by how long a set takes in this gym, against the stated time. |
+| It checks exercise order | Two heavy lifts back to back means the second is done tired. |
+| It refuses an exercise the gym cannot do | A machine the reader lacks gets the exercise skipped instead. |
+| It spaces rest weeks | Age and sleep set the interval, and a block may state its own reduced week. |
+
+</details>
+
+<details>
+<summary><b>Whether the food is a meal someone would eat</b></summary>
+
+| What it does | When |
+|---|---|
+| It asks whether a meal is a meal | Roti with nothing to eat it with is not breakfast, whatever the numbers say. |
+| It asks whether anyone would eat it | Boiled eggs and plain salad does not survive 24 weeks. |
+| It checks the foods go together | Correct macros from three unrelated cuisines is not dinner. |
+
+</details>
+
+### Severity order, and which problems block a hand-over
+
+A problem lower down may never be fixed by causing one higher up. The first four levels block a hand-over, and the last four are printed for the reader to weigh.
+
+```
+BLOCKS   1  refusal        pregnant, or the gym has no leg press
+         2  safety         the rice will not be safe by lunch
+         3  floor          not enough protein, past the set ceiling, losing weight too fast
+         4  energy         the printed rows do not add up to the stated total
+ADVISES  5  flag           the bound is too thin to enforce, or the estimate cannot decide
+         6  coherence      roti with nothing to eat it with
+         7  distribution   all the protein in one sitting
+         8  palatability   nobody eats this for 24 weeks
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Nothing blocking. Read anything printed, decide, hand over |
+| 1 | At least one blocking line. Fix it and run again |
+| 2 | A life stage this engine does not plan for. Refer out |
+
+A refusal names the life stage and stops:
+
+```bash
+python3 audit.py --profile profiles/example-c-16.json --plan plans/example-a.json
+```
+
+```
+REFUSED
+
+  Under 18. Growth plates, wide variation in maturation and different volume tolerance. Refer to a coach who works with adolescents.
+```
+
+A blocked plan names each bound and how firm it is. This run gives one profile the wrong plan on purpose, and both files ship with the repository:
+
+```bash
+python3 audit.py --profile profiles/example-a.json --plan plans/example-d.json
+```
+
+```
+BLOCKS   FLOOR         The plan has 3 training days but the profile says 5 a week. The volume checks read the plan; the calorie target reads the profile.
+BLOCKS   FLOOR         training day: protein 124 g under the 152 g floor.
+BLOCKS   FLOOR         Energy availability is under the 30 floor at both ends of the estimate: 21.1 at 62.1 kg of fat-free mass and 23.7 at 55.4 kg (point estimate 22.3 at 58.8 kg). Raise calories or train less.
+BLOCKS   FLOOR         Losing 1.19 kg/week on the weekly average exceeds the 0.6 kg cap. The cap is 0.75 per cent of bodyweight, the midpoint of a recommended 0.5 to 1.0 per cent range; the one trial behind it compared 0.7 against 1.4 with nothing in between.
+ADVISES  FLAG          calves is a priority with 4.0 sets/week, under the 12 floor.
+
+BLOCKED -- every REFUSAL, SAFETY, FLOOR and ENERGY line above has to be fixed before this plan is handed to anyone.
+```
+
+---
+
+## 📈 One line a week, and what it buys
+
+`checkin.py` is the module that reads the weekly record from `checkins/private-<name>.json`: the date, weight, waist, sessions done out of those planned, and the working weight on the lifts the plan watches. Nothing asks for a daily log.
+
+- A weight that has not moved in a block trained four times out of fifteen is not evidence about the plan, and the audit says so with the figures.
+- A tracked lift flat across three weeks that were trained is reported. The progression rule had no record to check against before this.
+- A weight taken during a fever is excluded from the trend with its reason, while the week still counts in the adherence tally.
+
+---
+
+## 👥 The same code, two different people
 
 | | Man, 30, 80 kg, gym 5 days | Woman, 52, 68 kg, gym 3 days |
 |---|---|---|
 | Calories a day | 2,695 | 1,795 |
-| Protein a day | 152 to 168 g | 129 to 143 g |
-| Most protein worth eating in one meal | 32 g | 27 g |
-| Sets per muscle per week | 10 to 22 | 6 to 14 |
+| Protein floor and target in an energy deficit | 152 to 168 g | 129 to 143 g |
+| Most protein worth eating in one sitting | 32 g | 27 g |
+| Weekly sets per muscle | 10 to 22 | 6 to 14 |
 | Rest week every | 8 weeks | 5 weeks |
-| Week to stop dieting | 12 | 8 |
-| Fastest safe weight loss | 0.6 kg a week | 0.51 kg a week |
-| Exercises removed for injury | 7 | 3 |
-| How long one set takes | 200 seconds | 240 seconds |
+| Diet break at week | 12 | 8 |
+| Fastest loss allowed | 0.6 kg a week | 0.51 kg a week |
+| Movements removed for injury | 7 | 3 |
+| Seconds one set takes in their gym | 200 | 240 |
 
-Same code. The hormone section, the referrals and the micronutrient flags branch on sex and life stage. Every calorie and set number comes out of the answers.
+Every figure came out of the intake answers, 26 for a woman and 23 for a man. The three extra are pregnancy, weeks since birth and menstrual status, because two refusals cannot fire for someone nobody asked.
 
 ---
 
-## 🤖 Get your own — 6 steps
+## 🚀 Use it through Claude
 
-You never open a terminal after step 1.
+You open a terminal once, in the first step.
 
-### Step 1 — get the files onto your computer
-
-**If you have git:**
+**Get the files.**
 
 ```bash
 git clone https://github.com/rishabhrawat35/diet-workout-plan-as-if-you-were-an-athlete.git
 ```
 
-**If you don't:** click the green **Code** button at the top of this page, choose **Download ZIP**, and unzip it.
+Without git, use the green **Code** button above, choose **Download ZIP** and unzip it.
 
-### Step 2 — put it where Claude looks for skills
-
-Claude reads skills from a folder called `.claude/skills` in your home directory. The dot at the front means your computer hides it by default.
-
-**Mac or Linux, in Terminal:**
+**Put the folder where Claude looks for skills.** The folder name has to match the name declared in `SKILL.md`, or it will not load.
 
 ```bash
 mkdir -p ~/.claude/skills
@@ -112,291 +237,167 @@ mv diet-workout-plan-as-if-you-were-an-athlete \
    ~/.claude/skills/training-and-eating-plan
 ```
 
-**Mac, without Terminal:**
-1. Open Finder
-2. Press **Cmd + Shift + G**
-3. Type `~/.claude/skills` and press Enter. If it says the folder does not exist, create a folder called `.claude` in your home folder, and a folder called `skills` inside that.
-4. Drag the unzipped folder in
-5. Rename it to `training-and-eating-plan` — this must match exactly, because it is
-   the name declared inside `SKILL.md`, and a folder named anything else will not load
+On Windows the folder is `C:\Users\<your name>\.claude\skills\training-and-eating-plan`.
 
-**Windows:** the folder is `C:\Users\<your name>\.claude\skills\training-and-eating-plan`
+**Check Claude can see it.** Open Claude, type `/`, and look for `training-and-eating-plan`. If it is absent, quit Claude completely and reopen it.
 
-### Step 3 — check Claude can see it
+**Ask for a plan.** Try "build me a training and diet plan", or "review the plan I am following".
 
-Open Claude and type `/` — `training-and-eating-plan` should appear in the list. If it does not, close Claude completely and reopen it.
+**Answer honestly rather than aspirationally.** If you will realistically train 4 days, say 4. Every answer changes a number.
 
-### Step 4 — ask for a plan
-
-- "build me a training and diet plan"
-- "make me a gym plan, I have 5 days and about an hour"
-- "review the diet plan I'm currently following"
-
-### Step 5 — answer the questions
-
-Claude asks 26 things: your measurements, your gym, your injuries, what you can do outside the gym, what you eat, where you keep lunch, and any conditions or medications. Women are also asked about pregnancy and menstrual status, because two of the refusals cannot fire for someone nobody asked.
-
-**Answer honestly rather than aspirationally.** If you will realistically train 4 days, say 4, not 6. Every answer changes the numbers, and "whatever you think" gets you the generic plan you were trying to avoid.
-
-If you do not know one, say so. Claude will ask it a different way rather than guess.
-
-### Step 6 — you get the document
-
-Claude writes the plan, runs every check, fixes what fails, and re-runs until it passes. Then it hands you the finished thing.
-
-**Your answers are saved to a file starting with `private-`, which is set to never upload anywhere.**
+**Read the document.** Claude drafts the plan, runs the audit, fixes what blocks, and runs it again until nothing does.
 
 ---
 
-## 🤔 Why this exists
+## 💻 Run it without Claude
 
-AI chats are good at writing plans that look right. They are not built to check them.
+Fifteen modules hold the rules, fourteen on the standard library alone; `topdf.py` needs reportlab. The only interpreter tested here is Python 3.10, and no module uses syntax newer than 3.8.
 
-| AI chats tell you | What they cannot know |
+| Command | What it does |
 |---|---|
-| "Eat 2,200 calories a day" | They did not ask your height, your job, or how much you walk, so the number is a starting guess rather than yours. |
-| "Here is your personalised plan" | Your name is on top. Underneath is the plan everyone gets. |
-| "Breakfast: 2 roti, 3 boiled eggs, salad" | The calories and protein are right. But people don't eat roti with just boiled eggs — there is nothing to eat it with. Nothing told the model that, so it could not know. |
-| "12 week programme" | There is no rest week in it. Recovery is not something a text model tracks across twelve weeks. |
-| "6 exercises for your calves" | Four need machines your gym may not have. It never asked what is in your gym. |
-| "This food helps burn belly fat" | No food does this. It repeated something common on the internet. |
+| `python3 audit.py --profile P --plan L` | Runs every check against a profile and a plan |
+| `python3 render.py --profile P --plan L --out D.md` | Writes the document |
+| `python3 checkdoc.py --profile P --plan L --doc D.md` | Checks that document against the data it came from |
+| `python3 topdf.py D.md D.pdf` | Turns the document into a PDF |
+| `python3 -m unittest discover -p 'test_*.py'` | Runs the tests |
 
-None of this is carelessness. A chat has no way to test its own answer. **So you find out in month three.**
-
----
-
-## 🔍 How it gets checked
-
-Four review layers run over every plan before you see it. They look at different things and they disagree, which is the point.
-
-<details>
-<summary><b>🩺 What a doctor would stop</b></summary>
-
-| | |
-|---|---|
-| Refuses to plan at all | Under 18 · pregnant · under 12 weeks after giving birth · over 65 without a doctor's clearance |
-| Removes movements | 8 injury patterns mapped to 23 specific exercises, each with the reason it would aggravate |
-| Sends you to a clinician | For things a diet genuinely cannot fix, instead of planning around them |
-| Flags an injury it does not recognise | Rather than staying silent about it |
-
-</details>
-
-<details>
-<summary><b>🥗 What a dietitian would insist on</b></summary>
-
-| | |
-|---|---|
-| Protein | A floor that rises with age, and again when you are dieting |
-| Protein per meal | There is a point past which more in one sitting stops helping |
-| Fat, fibre, water | Minimums, not suggestions |
-| Weight loss speed | Capped, because faster costs you muscle |
-| Missing nutrients | 5 checks on what your food pattern does not supply, with a food fix before a supplement |
-| Food safety | Whether what you carry will still be safe by the time you eat it, based on your weather and storage |
-
-</details>
-
-<details>
-<summary><b>🏃 What a coach would notice</b></summary>
-
-| | |
-|---|---|
-| Sets per muscle per week | A floor and a ceiling, both moving with your training experience |
-| Priority muscles | Get a higher floor, or they were never really a priority |
-| Session length | Sets multiplied by how long a set takes in *your* gym, against the time you have |
-| Exercise order | Two heavy lifts back to back means the second one is done tired |
-| Equipment | An exercise needing a machine you do not have is removed, not suggested |
-| Rest weeks | Required, spaced by your age and sleep |
-
-</details>
-
-<details>
-<summary><b>🙋 What you would say</b></summary>
-
-| | |
-|---|---|
-| Is this a meal | Roti with nothing to eat it with is not breakfast, whatever the numbers say |
-| Would you eat it | A day of boiled eggs and plain salad does not survive 24 weeks |
-| Is it the same every day | Boredom ends more plans than physiology does |
-| Do the foods go together | Correct macros from three unrelated cuisines is not dinner |
-
-</details>
-
-**Two rules over the top.** 12 phrases can never appear in a plan — "spot reduce", "boosts testosterone", "burns belly fat", "detox" and others. And 26 sections are required, so if the supplements or the warm-up go missing, the plan is rejected rather than delivered short.
-
-### What that looks like
-
-**⚠️ Problems found — they get fixed and re-checked, and you never see this**
-
-<img src="docs/audit-fail.png" width="820" alt="The checker reporting fifteen violations in severity order">
-
-**✅ Nothing wrong — the plan gets written**
-
-<img src="docs/audit-pass.png" width="820" alt="The checker passing a plan with no violations">
-
-**🛑 It should not be planning for you at all — it says so and stops**
-
-<img src="docs/audit-refuse.png" width="820" alt="The checker refusing to plan for a 16 year old">
-
-### The order it fixes things in
-
-There are 7 severity levels. A problem lower down can never be fixed by causing one higher up.
-
-```
-1  Refuse             you are pregnant, or your gym has no leg press
-2  Food safety        the chicken will spoil before lunch
-3  Minimums           not enough protein, not enough sets, losing weight too fast
-4  Time and maths     the session does not fit in an hour
-5  Is it a meal       roti with nothing to eat it with
-6  Spreading protein  all of it in one sitting
-7  Do you like it     you will not eat this for 24 weeks
+```bash
+python3 render.py --profile profiles/example-a.json --plan plans/example-a.json \
+                  --out example-a-plan.md
+python3 checkdoc.py --profile profiles/example-a.json --plan plans/example-a.json \
+                    --doc example-a-plan.md
 ```
 
-It will not fix "this is boring" by telling you to carry food that spoils.
+```
+written to example-a-plan.md
+1. every food quantity appears: ok
+2. supplements agree with the meals: ok
+3. every repeated figure is present: ok
+4. slot totals add to the day: ok
+5. every printed multiplication comes out (36 checked): ok
+6. no formula is set out that was not used: ok
+7. the per-unit table matches the engine: ok
+8. every food names a reference: ok
+9. no violations: ok
+
+CLEAN
+```
+
+`audit.py` checks the numbers and `checkdoc.py` checks what was printed from them, because most entries in `DEFECTS.md` were found by reading the document rather than the code.
+
+Copy `profiles/example-a.json`, change the values to yours, and save it as `profiles/private-you.json`.
 
 ---
 
 ## 🐛 What it has caught
 
-Real numbers from real plans, and what each one would have done to you.
+Each row is a real defect in a real plan, and each one is now a test.
 
-| The mistake | Why it happened | What it would have cost you |
+| The mistake | Why it happened | What it would have cost |
 |---|---|---|
-| 1 teaspoon of oil counted in your sabji | A real kitchen uses about 3 | 210 extra calories a day, invisible. Six months of that is losing 5 kg instead of 9. |
-| "Glutes are a priority muscle" | Given 10 sets a week; the minimum is 12 | Six months of training glutes and wondering why nothing changed. |
-| "60 minute sessions" | Four of five actually needed 71 to 78 minutes | Late for work every day, or quietly skipping the last two exercises. |
-| "Diet break in week 12" | Training had its easy weeks at 11 and 18 | Eating more during your hardest week, dieting through your easiest. |
-| One calorie formula for everyone | It was the male version | Every woman told to eat 166 calories a day more than she needs. |
-| "2 roti, 3 boiled eggs, salad" | Calories and protein both correct | You would have stopped in a week, and blamed yourself. |
-| A ranking bug | "This food will spoil" scored as less serious than "this food is boring" | Being told to carry cooked chicken that sits at 30°C for eight hours. |
-
-Every one is now a test. None of them can come back.
-
----
-
-## ❓ Questions
-
-**Is this another AI fitness app?**
-No. There is no AI model inside it. It is arithmetic and a list of rules you can read yourself in an afternoon. Claude is only the part that talks to you.
-
-**Is it safe?**
-It refuses to write a plan for anyone under 18, pregnant, less than 12 weeks after giving birth, or over 65 without a doctor's clearance. It removes exercises your injuries rule out, and tells you when something needs a doctor rather than a plan.
-
-**Will it just agree with me?**
-It cannot. 12 phrases are blocked outright. If you ask it whether carbs at night make you fat, or whether soy affects testosterone, it gives you the answer and how confident that answer is.
-
-**Do I need to know how to code?**
-No, if you use it through Claude. Steps are above.
-
-**Where does my information go?**
-Nowhere. There is no internet access anywhere in the code. Your personal file never leaves your computer.
-
-**Will it work with the food I eat?**
-The code does not know what Indian food is, or Mexican, or anything else. Food and exercises are in separate list files you can swap. Adding a cuisine means writing a food list, not changing the programme.
-
-**What if my gym only has dumbbells?**
-Then it plans around dumbbells. Exercises needing machines you do not have are refused outright rather than suggested and ignored.
+| A plan at 974 calories a day printing `PASS` | Four bounds demoted for thin evidence, each defensibly | Starvation signed off by a checker |
+| 1 teaspoon of oil counted in the sabji | A real kitchen uses about 3 | 210 calories a day, invisible. Six months of it is 4.9 kg of fat not lost |
+| The per-sitting protein dose over 60 cut to 0.40 g/kg | A unit error was diagnosed where the figure was the right margin | An older reader handed their population's central estimate with no allowance |
+| The rep floor for the over-65s demoted | The rule was read as testing the bottom of the range when it tests the top | A 72-year-old first-timer shipped with 3 to 5 rep leg press |
+| 40 weekly sets of delts passing | The volume exemption for indirectly trained muscles was applied to the ceiling too | Nearly twice the ceiling, unremarked |
+| "Glutes are a priority muscle", at 10 sets a week | The priority minimum is 12 | Six months of training glutes and wondering why nothing changed |
+| "Diet break in week 12" | Training had its easy weeks at 11 and 18 | Eating more in the hardest week, dieting through the easiest |
+| One calorie formula for everyone | It was the male version of Mifflin-St Jeor | Every woman told to eat 166 calories a day more than she needs |
+| The severity ranking reaching nothing | Every violation exited 1, so the ordering only sorted the printout | A meal nobody would eat blocking a plan as hard as food held past its safe limit |
 
 ---
 
-## 🙅 What it will never tell you
-
-- That any food, supplement, or eating at a certain time removes fat from one part of your body. Nothing does this.
-- That a food grows one specific muscle. Food does not work on one muscle.
-- That a supplement raises your testosterone when your level is already normal. None of them do.
-
-Where evidence is weak, it says so, and gives it to you as something to test for a set number of weeks with a way to tell whether it worked.
-
----
-
-## 💻 Running it without Claude
-
-Python 3.8 or newer. Nothing to install.
+## 🧪 Tests
 
 ```bash
-python3 audit.py  --profile profiles/example-a.json --plan plans/example-a.json
-python3 render.py --profile profiles/example-a.json --plan plans/example-a.json \
-                  --out example-a-plan.md
-python3 topdf.py example-a-plan.md example-a-plan.pdf
-python3 checkdoc.py --profile profiles/example-a.json --plan plans/example-a.json \
-                    --doc example-a-plan.md
+python3 -m unittest discover -p 'test_*.py'
 ```
 
-`audit.py` checks the numbers. `checkdoc.py` checks the document those numbers
-were printed into: that every quantity the plan states appears, that the
-supplements table agrees with the meals, that each slot total adds to its day,
-that every multiplication the document prints comes out, and that the per-unit
-figures printed match the ones the engine used. Most defects in `DEFECTS.md`
-were found by reading the document, not the code, so the document gets its own
-checker.
+```
+Ran 253 tests in 0.615s
 
-Copy `profiles/example-a.json`, change the values to yours, save it as `profiles/private-you.json`.
+OK
+```
 
-If you have a profile from before September 2026, it has `priorities`, `deficit`
-and `enhanced` in it. Replace `priorities: ["calves"]` with
-`goals: [{"want": "size", "of": "calves"}]`, and delete the other two: the
-deficit is now worked out from your own plan, and `enhanced` was never read by
-anything.
+| File | What it holds |
+|---|---|
+| `test_gate.py` | Runs `audit.py` on plans that breach each bound and asserts the exit code. It opens with the 974-calorie plan |
+| `test_evidence.py` | Every threshold has provenance, no weak number blocks unless being wrong is harmful, and the document prints the value in force |
+| `test_physio.py` | Physiology, intake, the privacy scan, and that adding a goal never removes a violation |
+| `test_render.py` | Reads the rendered document and checks what it says |
+| `test_coherence.py` | The supplements table against the meals, and swaps that move a macro |
+| `test_checkin.py` | What a weekly history will and will not support |
+| `test_ledger.py` | Every rule is narrated or explicitly excused |
+| `test_severity.py` | The ordering, and what each level does to a hand-over |
+| `test_nutrition.py` | Where each food's numbers come from |
+| `test_contract.py` | Removing a required section rejects the plan |
+| `test_loop.py` | Meal and session coherence, and an unknown exercise reported rather than crashing |
+
+Most of these exist because something shipped broken first.
 
 ---
----
-
-# 🛠️ For developers
-
-## 🔗 Why training and diet are one programme
-
-They change each other:
-
-```
-eat less → recover slower → need rest weeks sooner
-         → calendar changes → what you eat that week changes
-```
-
-Built separately they contradict. An earlier version put the diet break in week 12 and training rest weeks at 11 and 18. Neither half could see the problem, because neither half could see the other.
 
 ## 📁 Files
 
 | File | What is in it |
 |---|---|
-| `physio.py` | Calories, protein, recovery, volume, injuries, hormones, energy availability, the 26 required questions |
+| `physio.py` | Calories, protein, recovery, volume, injuries, hormones, energy availability, and the intake questions |
+| `evidence.py` | Where every number came from, what it was measured on, and what it may do about a breach |
 | `coherence.py` | Whether a meal is a meal and a session can be done |
-| `blocks.py` | The 24 week calendar, and making eating follow training |
-| `contract.py` | The 27 sections a plan must have |
-| `myths.py` | Answers to 19 claims; 12 phrases that can never be printed |
-| `severity.py` | How bad a problem is, and therefore which one gets fixed first |
-| `nutrition.py` | Where every food's macro numbers come from, and the refusal if it cannot say |
+| `checkin.py` | The weekly record, and what may be concluded from it |
+| `blocks.py` | The 24 week calendar, and making the eating follow the training |
+| `contract.py` | The 27 sections a finished plan must contain |
+| `myths.py` | Answers to 19 claims, and 12 phrases that may never be printed |
+| `severity.py` | How bad a problem is, and whether it blocks a hand-over |
+| `nutrition.py` | Where a food's macros come from, and the refusal when it cannot say |
 | `audit.py` | Runs every check |
 | `render.py` | Writes the document |
-| `SKILL.md` | What Claude follows to run all of it |
-| `ledger.py` | Every decision, why it was made, and which rule made it |
+| `checkdoc.py` | Checks the document against the data it came from |
+| `ledger.py` | Every decision, its reason, and the rule that made it |
 | `units.py` | Quantities into words, and the printed arithmetic |
-| `checkdoc.py` | Checks the printed document against the data it came from |
-| `topdf.py` | The markdown plan into a PDF |
-| `data/ingredients.json` | Per 100 g reference macros, each naming its source, that recipe foods are computed from |
-| `data/` | Food, exercise and activity lists. Swap these, not the code |
-
-## ✅ Two kinds of check
-
-Early versions only asked *is this number allowed*. None asked *is this section even here*. Wrong numbers were caught; missing sections were not. Supplements disappeared between two drafts. The warm-up was never written down.
-
-`contract.py` fixes it: 27 required sections, each with a test that removes it and confirms the plan gets rejected.
-
-## 🧪 Tests
-
-```bash
-python3 -m unittest discover -p 'test_*.py'   # 126 tests
-```
-
-Most exist because something was already broken when it shipped.
-
-## ⚠️ What it does not handle
-
-- Body fat and fat-free mass are estimated from a measuring tape, so they are rough. The energy-availability figure is built on that estimate and prints its own error alongside it.
-- Strength is never known. The plan carries sets and reps, never a weight, so nothing can object to a weight that is too heavy. From 65 the rep range is capped instead, because a low-rep set is near-maximal whatever is on the bar.
-- Alcohol, eating out, and social meals are not in it.
-- Medication and medical conditions are asked for and passed on as referrals, not planned around. Thyroid problems, insulin resistance and several common drugs change everything here, and the engine has no rules for any of them — it says so and tells you to see a clinician rather than guessing.
-- How much you like a food is a guess until you replace it with your own rating.
-- Variety is not checked. A check existed but assumed a seven-day rotation, and the plan models two day types, so it flagged an identical breakfast on two training days as monotony. It was deleted rather than left dead. Rotating within dal and sabji is offered in the plan; nothing enforces it.
+| `topdf.py` | The document into a PDF |
+| `SKILL.md` | What Claude follows to run all of it |
+| `DEFECTS.md` | Every defect found in this engine, including the ones it wrongly claimed to have fixed |
+| `data/` | Food, exercise, activity and ingredient lists. Swap these rather than the code |
 
 ---
 
-**This is not medical advice.** Something that checks arithmetic is not a doctor, a dietitian, or a coach. If a number here disagrees with one your doctor gave you, listen to your doctor.
+## ⚠️ Limits
+
+- Body fat and fat-free mass come from a tape measure and carry 4.2 percentage points of error for men and 4.9 for women. Everything built on them prints both ends, and the energy availability bound is judged at the leaner end.
+- The plan prescribes sets and reps, never a weight. From 65 no exercise may be prescribed with a rep range topping out below six, which is how an unsafe load is kept out instead. The weekly check-in is the only load record.
+- Thirteen of the 38 thresholds have no identifiable source, and two of those are enforced anyway. Two more compare a sourced number against an estimate, and are enforced for the same reason.
+- Medication and medical conditions are passed on as referrals rather than planned around. The engine has no rules for thyroid problems, insulin resistance or common drugs.
+- Alcohol, eating out and social meals are absent, and food enjoyment is a guess until you replace it with your own rating.
+- Variety is not checked. A check existed, assumed a seven-day rotation the plan does not model, and was deleted rather than left dead.
+
+---
+
+## ❓ Questions
+
+**Is there an AI model inside it?**
+No. Claude talks to you and drafts the plan; the engine is arithmetic and rules you can read in an afternoon.
+
+**Where does my information go?**
+Nowhere. Profile, plan and check-in files all begin with `private-` and are excluded from version control.
+
+**Will it tell me what I want to hear?**
+Twelve phrases are blocked outright. Ask whether carbs at night make you fat and it answers from `myths.py` with the confidence tier attached.
+
+**Will it work with the food I eat?**
+Foods, exercises and activities are separate list files. Adding a cuisine means writing a food list, not editing the programme.
+
+**Why does the audit sometimes report a crossed bound and not enforce it?**
+Because that bound is a rule of thumb, or compares against an estimate, and breaching it will not hurt you. Thresholds that could hurt you are enforced whatever their provenance.
+
+---
+
+## 📌 Status
+
+Working, and in use by one person. Checked 30 November 2026: 253 tests passing, both shipped example pairs at exit 0, all three rendered documents clean.
+
+**This is not medical advice.** Something that checks arithmetic is not a doctor, a dietitian or a coach. Where a number here disagrees with one your doctor gave you, listen to your doctor.
+
+## 📜 License
+
+MIT. See [LICENSE](LICENSE).
