@@ -399,3 +399,174 @@ This is not a bug in a check. It is the shape of the engine: it builds one plan
 and audits it, and has no concept of a plan over time. The reader noticing it at
 week 7 with a stubborn muscle is the first real test of that design, and it
 failed the test.
+
+## Sourcing the engine's own numbers, and the six defects that fell out
+
+A reader asked why the engine was bound by hard-coded rules at all, and whether
+the agents could decide instead. There are no agents: the repository is fourteen
+stdlib modules with no model calls, and the only hits for "agent" anywhere in it
+are notes recording that a loop was deleted. So the rules were not competing
+with expertise. They *were* the expertise, and nobody had written down where any
+of them came from.
+
+Two independent sourcing passes were run over all of them and only their
+agreements kept. Of thirty-four thresholds, seven rest on a measured quantity or
+an official recommendation, eleven have a supported direction and a chosen
+number, and sixteen are rules of thumb — thirteen of those with no identifiable
+source at all. That is now in `evidence.py`, one entry per threshold, with the
+population each number was measured on, and `test_evidence` fails the build if a
+threshold is added without one.
+
+The exercise was meant to produce citations. It produced six defects.
+
+### The severity ordering was never connected to the gate
+
+`severity.py` ranks problems across seven levels and the docstring calls the
+ordering "the design". `RANK` was imported nowhere outside the tests, and
+`audit.py` ended with `sys.exit(1)` for any violation at all. So a meal nobody
+would keep eating blocked a hand-over exactly as hard as food held past its safe
+limit, and the ranking was used only to sort the printout.
+
+`BLOCKS` and `ADVISES` now decide the exit code. `coherence`, `distribution`,
+`palatability` and the new `flag` level print and exit 0.
+
+A first version of this put `refusal` and `safety` in a group that exited 2,
+which made a gym missing a cable stack indistinguishable from a pregnancy. Exit
+2 belongs to `life_stage_stop`, which runs before any violation is collected.
+
+### An estimate with a 240-calorie error bar was refusing plans in the voice of a measurement
+
+The energy availability floor is 30 kcal per kg of fat-free mass. Fat-free mass
+is estimated from a waist measurement by a formula whose own validation reports
+interquartile precision of 4.2 percentage points of body fat for men. Carried
+through, the intake floor moves by about 240 calories across that band — wider
+than the question being asked of it. The audit raised a `floor` and blocked.
+
+The floor itself was measured on 29 habitually sedentary, regularly menstruating
+women over five-day exposures, with luteinising hormone pulsatility as the
+outcome. No equivalent threshold has been established in men, and a later
+secondary analysis reports a linear dose-response with no threshold at all.
+
+Now: the verdict is computed at both ends of the band. Both ends under the floor
+is a breach that survives the estimate, and it blocks for a woman, who is in the
+population it was measured on, and reports for a man, who is not. A straddle
+raises a `flag` that says a body-composition measurement would settle it and
+this engine cannot.
+
+### The per-sitting protein dose for older adults was a unit mix-up
+
+`dose_g` returned 0.55 g/kg from age 60. No source says that. The measured
+plateau in older men is 0.40 g/kg of bodyweight, which is 0.60 g/kg of *lean*
+mass; both sourcing passes independently concluded that 0.55 had arrived by
+interpolating between the two denominators. It is 0.40 for everyone now, which
+is also the published per-meal recommendation.
+
+### Resistance training was priced as squats, and priced two ways
+
+`training_cost_kcal` used 5 METs. That is the compendium value for weight
+training focused on squats and deadlifts. The code for multiple exercises at 8
+to 15 repetitions — what this engine actually prescribes — is 3.5. The
+overstatement was about 40 per cent.
+
+Worse, `activity_kcal` subtracted the resting term (`met - 1`) and
+`training_cost_kcal` did not, so the same quantity was priced two ways in the
+same module. This is the egg-priced-twice defect in a new place, and it survived
+longer because nothing compares the two functions to each other. Both net it out
+now, and a test asserts the floor and the availability calculation agree.
+
+### A size goal on arms was checked by nothing
+
+`FREQ_EXEMPT` excused biceps, triceps, core and delts from the twice-a-week
+floor, the set ceiling and the priority minimum. The exemption is reasonable for
+muscles fed by the compound lifts — and it was unconditional, so naming one as a
+goal did nothing. The goal was accepted, printed in the document under "what you
+said you are training for", and enforced by no check at any point. That is the
+sixth check in this engine that could not fire.
+
+The exemption now lifts for any muscle named as a goal.
+
+### A risk threshold had become a stopping rule, and a safety default had become a refusal
+
+Waist at half of height is a cardiometabolic risk classification: below 0.5 is
+healthy, 0.5 to 0.59 is increased risk. `deficit_stop_waist_cm` used it as the
+point at which to stop asking for a deficit, which is not what it measures —
+reaching 0.5 means leaving the increased-risk band, not that further fat loss is
+unwise. It flags now.
+
+The rule barring a top-of-range below 6 reps from age 65 raised a `refusal`. The
+NSCA position statement on resistance training for older adults recommends 6 to
+12 repetitions for strength and endorses progressing healthy older adults to 70
+to 85 per cent of one-repetition maximum — a range whose bottom is exactly six
+rather than above it. The rule was stricter than the guideline it appeared to
+come from. It flags now, and its entry says it is a conservative default for an
+unsupervised novice, which is what it always was.
+
+## A seventh check that could not fire, caught before it shipped
+
+`test_physio.GoalsOnlyTighten` asserts that the baseline cases actually raise
+each protected severity, so that the monotonicity test above it has something to
+lose. One of the protected severities was `energy`. After session length moved
+to `flag`, the only remaining `energy` raisers are arithmetic contradictions —
+macros that do not sum, printed rows that do not add — which are properties of
+the food data and cannot be produced or removed by a profile override or a goal.
+The assertion had become unsatisfiable by construction.
+
+It was replaced with `flag`, which is reachable from a profile and is now where
+four formerly blocking bounds live. Had it been left, the test would have been
+the seventh instance of the defect class this file exists to track.
+
+## Three code identifiers reached the rendered document again
+
+The provenance section renders the registry's own prose. The first render put
+`fat_free_mass_kg`, `may_block`, `tdee()`, `measured_tdee_kcal`,
+`energy_availability` and `waist_height_flag` in front of a reader, inside
+sentences explaining where a number came from.
+
+This is the `epa_dha:` defect returning through a new door: a field written for
+maintainers was rendered for readers. `test_evidence.NoCodeIdentifierReachesTheReader`
+now rejects snake_case, SCREAMING_CASE and call syntax in every field the
+document prints, and a `label` field carries the reader-facing name so a key is
+never prettified into one.
+
+The same render surfaced one other thing: the document instructed the reader to
+keep a written record of every set and bring the last two sessions to each
+session. The reader had said plainly that daily logging was not going to happen.
+The document now asks for one line a week, which is what `checkin.py` reads.
+
+## The engine had no memory of whether a plan was followed
+
+Named here in an earlier entry as a design limitation and not fixed: the engine
+recorded no adherence and no load. Every re-run therefore read a weight that had
+not moved as evidence about the plan's numbers, and the only lever it could
+reach for was to change those numbers. The available evidence could not
+distinguish a plan that does not work from a plan that was done seven times out
+of fifteen.
+
+`checkin.py` reads one row a week: date, weight, waist, sessions done against
+sessions planned, and the working weight on the lifts the measure table names.
+Everything it raises is a `flag`, because it is evidence about the evidence.
+
+Two consequences worth stating. A weight can be excluded from the trend with a
+reason while still counting in the adherence tally — a week nobody trained is
+still a week nobody trained, and a weight taken during a fever is not a
+measurement of anything the plan did. And a tracked lift that has not moved is
+only reported when the sessions actually happened, because a weight that did not
+move in a block that was half trained was not tested.
+
+The progression rule — add weight once the top of the rep range is reached on
+every set for two sessions running — was previously an instruction nothing could
+check. The load column is the first record against which it can be.
+
+## The plan now has more than one week in it
+
+Also named earlier and not fixed: `plan["week"]` held one training week, so week
+1 and week 24 printed identically while the calendar varied only calories and a
+sentence.
+
+`week_overrides` is optional and holds a training week per block kind. Every
+override goes through the same checks as the full-volume week, which is why
+those checks were extracted into `week_problems` first: the obvious way to add a
+second week to a function that handled one would have been to copy it, and that
+is how an engine ends up with two slightly different ideas of what a legal
+training week is. A block kind the calendar does not have is refused, with the
+legal kinds listed.

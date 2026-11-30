@@ -16,6 +16,7 @@ something you can print and work from.
 """
 import json, os, sys
 import physio, blocks, myths, contract, units, ledger, coherence, nutrition
+import evidence
 from audit import load, load_foods, run, food_totals
 
 
@@ -223,14 +224,36 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
         w(f"| {span} | {kind} | {b['kcal']} | "
           f"{blocks.BLOCK_INSTRUCTION[b['kind']]} |")
     w("")
+    overrides = plan.get("week_overrides") or {}
     w("Find today's date against week 1 of your start, read that row, and do what "
       "the last column says. The training table above is the full-volume week: it "
-      "is what a build week looks like. A reintroduction or deload week runs the "
-      "same exercises with the last column applied on top.")
+      "is what a build week looks like.")
+    if overrides:
+        named = ", ".join(sorted(overrides))
+        w("")
+        w(f"These block kinds have their own training week, set out below, and "
+          f"do not run the table above: {named}. Any block kind not named "
+          f"there runs the table above with the last column applied on top.")
+    else:
+        w("")
+        w("A reintroduction or deload week runs the same exercises with the "
+          "last column applied on top. There is one training week in this "
+          "plan and it is the one above.")
     w("")
-    w("Keep a written record of every set: the exercise, the weight, and the reps "
-      "you actually got. Bring the last two sessions' records with you to each "
-      "session.")
+    for kind in sorted(overrides):
+        w(f"### The {kind} week")
+        w("")
+        w("| Day | Exercise | Sets | Reps |")
+        w("|---|---|---|---|")
+        for day, exs in overrides[kind].items():
+            for e in exs:
+                w(f"| {day} | {e['name']} | {e['sets']} | {e.get('reps', '-')} |")
+        w("")
+    lifts = physio.tracked_lifts(p, plan)
+    w(f"Once a week, write down one line: the date, your weight, your waist at "
+      f"the navel, how many of the {p['days']} planned sessions you did, and "
+      f"the working weight you used on {' and '.join(lifts)}. That is the "
+      f"whole record. Nothing here asks you to log a session or a meal.")
     w("")
 
     mark("goals")
@@ -459,10 +482,7 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
       f"{tk:.0f} is a deficit of {s['tdee']-tk:.0f} a day, which is "
       f"{s['loss']:.2f} kg a week against a cap of "
       f"{physio.max_weekly_loss_kg(p)} kg.")
-    w(f"- Protein floor {pf} g and target {pt} g. In an energy deficit the "
-      f"fat-free-mass response is linear to at least 1.9 g per kg of bodyweight "
-      f"with no plateau found, and the effect is stronger for men and for "
-      f"programmes longer than four weeks.")
+    w(f"- Protein floor {pf} g and target {pt} g.")
     w(f"- Protein in one sitting saturates near {physio.dose_g(p)} g. Three "
       f"sittings clear it; the smaller feedings are not meant to.")
     w(f"- A set costs {physio.sec_per_set(p)} seconds in a shared gym. Two "
@@ -472,6 +492,40 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
       f"sleep. The diet break is placed on a deload week so the easy training "
       f"week and the eating week are the same week.")
     w("")
+
+    w("### Every threshold this plan applies, and where its number came from")
+    w("")
+    counts = evidence.tiers()
+    unsourced = evidence.unsourced()
+    w(f"This engine applies {len(evidence.RULES)} thresholds. "
+      f"{counts.get('strong', 0)} rest on a measured quantity or on an "
+      f"official recommendation. {counts.get('moderate', 0)} have a well "
+      f"supported direction and a number that was chosen inside it. "
+      f"{counts.get('weak', 0)} are rules of thumb, and {len(unsourced)} of "
+      f"those have no identifiable source at all.")
+    w("")
+    w("A threshold may stop this plan only when its number is anchored in "
+      "something and the quantity it is compared against is measured rather "
+      "than estimated. Every other threshold is reported and left to you to "
+      "weigh, which is why a line in the audit can say a bound was crossed and "
+      "then decline to enforce it.")
+    w("")
+    for tier, heading in (("strong", "Measured, or an official recommendation"),
+                          ("moderate", "Direction supported, number chosen"),
+                          ("weak", "A rule of thumb")):
+        rows = sorted(((k, r) for k, r in evidence.RULES.items()
+                        if r["tier"] == tier), key=lambda kr: kr[1]["label"])
+        if not rows:
+            continue
+        w(f"**{heading}.**")
+        w("")
+        for key, r in rows:
+            w(f"- **{r['label']}** -- {evidence.role(key)}.")
+            w(f"    - Source: {r['source']}")
+            w(f"    - Measured on: {r['population']}")
+            if r.get("note"):
+                w(f"    - Note: {r['note']}")
+        w("")
 
     mark("micronutrients")
     w("## What this diet does not supply")

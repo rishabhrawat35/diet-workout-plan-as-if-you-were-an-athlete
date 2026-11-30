@@ -209,7 +209,15 @@ def in_deficit(p, day_totals, tdee_kcal):
 def protein_target_g(p, deficit):
     """In an energy deficit the fat-free-mass response is linear to at least
     1.9 g/kg bodyweight with no plateau identified, and the effect is stronger
-    for men and for interventions over four weeks."""
+    for men and for interventions over four weeks.
+
+    The step from age 60 is this engine's own conservative choice, not a
+    sourced figure: the geriatric consensus recommendations (PROT-AGE 2013,
+    ESPEN 2014) are 1.0 to 1.2 g/kg from age 65, which is far BELOW the floor
+    already set here. It is kept because the direction is well supported and
+    because removing it would lower a protective floor on the strength of the
+    step size being unsourced, which is the wrong trade.
+    """
     kg = p["kg"]
     floor = 1.9 if deficit else 1.6
     target = 2.1 if deficit else 1.8
@@ -224,8 +232,16 @@ def fat_floor_g(p):
 
 
 def dose_g(p):
-    """Protein in one sitting before the response saturates."""
-    return round((0.55 if p["age"] >= 60 else 0.4) * p["kg"])
+    """Protein in one sitting before the response saturates.
+
+    0.4 g/kg for everyone. It was 0.55 from age 60, and no source says that:
+    Moore 2015 measured the plateau in older men at 0.40 plus or minus 0.19
+    g/kg of BODYWEIGHT, which is 0.60 g/kg of LEAN mass, and 0.55 appears to
+    have arrived through a bodyweight-for-lean-mass mix-up between those two
+    numbers. 0.4 is also what Schoenfeld and Aragon recommend for everyone, and
+    it already carries a two-standard-deviation margin over a measured 0.25.
+    """
+    return round(0.4 * p["kg"])
 
 
 def distribution_ok(per_occasion_g, p):
@@ -435,16 +451,50 @@ def session_minutes(p, total_sets, paired_sets=0):
 
 # ==================================================== endocrine
 
+def _rfm(p):
+    """Relative fat mass: 64 - 20 * height/waist, +12 for women.
+
+    Woolcott & Bergman 2018, derived and validated on NHANES. One formula, one
+    place: it used to be inline in fat_free_mass_kg, and the band below would
+    have been a second copy of it.
+    """
+    rfm = 64 - 20 * (p["cm"] / p["waist_cm"]) + (12 if p.get("sex") == "f" else 0)
+    return min(max(rfm, 3.0), 60.0)
+
+
+# Interquartile precision of relative fat mass against DXA, in percentage
+# points of body fat, from the validation set of the paper the formula comes
+# from. There is no single headline error figure: median bias is under one
+# point, but an individual estimate is fairly described as this far out.
+#
+# Recorded per sex because the paper reports it per sex. Rounding both to a
+# single 5 was close enough to be harmless and wrong enough to be worth not
+# doing.
+RFM_PRECISION_POINTS = {"m": 4.2, "f": 4.9}
+
+
 def fat_free_mass_kg(p):
     """Estimated from height and waist, which the engine already holds.
 
-    Relative fat mass: 64 - 20 * height/waist, +12 for women. It carries about
-    5 percentage points of error against a DXA scan, which is why what it feeds
-    is a flag with its number printed, not a refusal.
+    An estimate, not a measurement. Everything it feeds carries its error bar:
+    see fat_free_mass_band, and evidence.may_block.
     """
-    rfm = 64 - 20 * (p["cm"] / p["waist_cm"]) + (12 if p.get("sex") == "f" else 0)
-    rfm = min(max(rfm, 3.0), 60.0)
-    return round(p["kg"] * (1 - rfm / 100), 1)
+    return round(p["kg"] * (1 - _rfm(p) / 100), 1)
+
+
+def fat_free_mass_band(p):
+    """The same estimate at both ends of its own precision.
+
+    Returns (low, high) in kg -- low from the fattest end of the band, high
+    from the leanest. Anything that compares a number against fat-free mass has
+    to be evaluated at both ends, because a verdict that flips across the band
+    is not a verdict.
+    """
+    err = RFM_PRECISION_POINTS["f" if p.get("sex") == "f" else "m"]
+    base = _rfm(p)
+    lo = round(p["kg"] * (1 - min(base + err, 60.0) / 100), 1)
+    hi = round(p["kg"] * (1 - max(base - err, 3.0) / 100), 1)
+    return lo, hi
 
 
 EA_FLOOR = 30          # kcal per kg of fat-free mass per day
@@ -541,12 +591,38 @@ def energy_availability(p, intake_kcal):
     return round((intake_kcal - training_cost_kcal(p)) / ffm, 1), ffm
 
 
+# Resistance training's energy cost as a MET value.
+#
+# This was a bare 5 inside training_cost_kcal. 5.0 is the Compendium of Physical
+# Activities figure for code 02052 -- weight training focused on squats and
+# deadlifts, slow or explosive effort. The code that matches what this engine
+# actually prescribes, multiple exercises at 8 to 15 repetitions and varied
+# resistance, is 02054 at 3.5. Vigorous powerlifting and bodybuilding, 02050,
+# is 6.0.
+#
+# Pricing a mixed session at 5.0 overstated its cost by about 40 per cent. That
+# overstatement is subtracted inside energy_availability and added inside
+# lowest_intake_kcal, so it made every plan look harsher on energy than it was
+# and pushed the intake floor up with it.
+RESISTANCE_MET = 3.5
+
+
 def training_cost_kcal(p):
     """What the gym sessions cost, averaged over the whole week.
 
-    Resistance training priced at 5 METs for the stated session length.
+    `met - 1` for the same reason activity_kcal subtracts it: the resting
+    metabolism underneath that hour is already counted in maintenance, and
+    counting it twice prices an hour of lifting as though the person would
+    otherwise have stopped existing for an hour.
+
+    The two functions that price activity disagreed about this. activity_kcal
+    netted the resting term out and this one did not, so the same quantity was
+    priced two ways in the same module -- the same defect as the egg priced
+    twice in one food file, and it survived longer because nothing compares the
+    two.
     """
-    return (p["days"] * p["minutes"] * 5 * 3.5 * p["kg"] / 200) / 7
+    return ((RESISTANCE_MET - 1) * 3.5 * p["kg"] / 200
+            * p["minutes"] * p["days"]) / 7
 
 
 def lowest_intake_kcal(p):
@@ -654,7 +730,14 @@ def waist_height_flag(p):
 
 
 def healthy_bodyfat_range(p):
-    return (10, 20) if p.get("sex", "m") == "m" else (18, 30)
+    """Gallagher 2000, for adults aged 20 to 39.
+
+    The women's band was 18 to 30. The source's measured healthy range for
+    women is 21.0 to 32.9, so the old lower bound sat three points below the
+    floor it claimed to come from and the upper bound truncated it. The men's
+    band is close to the source's 8.0 to 19.9 and is unchanged.
+    """
+    return (10, 20) if p.get("sex", "m") == "m" else (21, 33)
 
 
 # ==================================================== injuries

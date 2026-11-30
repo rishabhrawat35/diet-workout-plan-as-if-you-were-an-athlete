@@ -9,9 +9,29 @@ order, so the first thing printed is always the thing to fix first.
 """
 import argparse, json, os, sys
 import physio, coherence, blocks, myths, units
+import severity
+import evidence
+import checkin
 from severity import PRECEDENCE
 
+# Indirect volume from the compound lifts means these are not usefully floored
+# or capped on their own -- EXCEPT when the reader named one as a goal. The
+# exemption used to be unconditional, so a size goal on triceps was accepted,
+# printed in the document, and checked by nothing: neither the twice-a-week
+# floor nor the set ceiling nor the priority minimum applied to it. That is the
+# sixth check in this engine that could not fire.
 FREQ_EXEMPT = {"biceps", "triceps", "core", "delts"}
+
+
+def level_for(key, default="floor"):
+    """The severity a breach of `key` may raise.
+
+    Read from evidence.py rather than named at the call site, so a threshold
+    whose provenance turns out to be thin stops blocking a hand-over without
+    anyone having to remember to come back and edit this file too. Forgetting
+    exactly that is this repository's most common defect.
+    """
+    return default if evidence.may_block(key) else "flag"
 
 
 def load(path):
@@ -52,7 +72,74 @@ def printed_totals(items, foods):
     return units.printed_totals(items, foods)[:4]
 
 
-def run(p, plan, foods, lib, acts=None):
+def week_problems(p, week, lib, label=""):
+    """Everything checkable about one training week.
+
+    Returns (violations, weekly sets per muscle, weekly frequency per muscle).
+
+    Extracted from run() so that plan["week"] and every entry in
+    plan["week_overrides"] are checked by the same code. Before the extraction
+    there was only one week to check, and the obvious way to add a second would
+    have been to copy this -- which is how an engine ends up with two slightly
+    different ideas of what a legal training week is.
+    """
+    v = []
+    where = f"{label}, " if label else ""
+    sets, freq = {}, {}
+    for day, exs in week.items():
+        seen = set()
+        for e in exs:
+            m, n = e["muscle"], e["sets"]
+            sets[m] = sets.get(m, 0) + n
+            if m not in seen:
+                freq[m] = freq.get(m, 0) + 1; seen.add(m)
+            for s2 in e.get("also", []):
+                sets[s2] = sets.get(s2, 0) + n * 0.5
+                if s2 not in seen:
+                    freq[s2] = freq.get(s2, 0) + 1; seen.add(s2)
+
+    v += [(k, f"{where}{m}") for k, m in
+          coherence.rep_range_problems(week, p["age"])]
+
+    lo, hi = physio.volume_bounds(p)
+    pmin = physio.priority_min_sets(p)
+    goals = physio.size_goals(p)
+    for m in sorted(sets, key=lambda x: -sets[x]):
+        pri = m in goals
+        if m in FREQ_EXEMPT and not pri:
+            continue
+        if freq[m] < 2 and pri:
+            v.append(("floor", f"{where}{m} is a priority trained {freq[m]}x/week."))
+        if sets[m] > hi:
+            v.append(("floor", f"{where}{m} at {sets[m]:.1f} sets is past the "
+                               f"{hi} set ceiling for this training age."))
+    for pr in goals:
+        if sets.get(pr, 0) < pmin:
+            v.append(("floor", f"{where}{pr} is a priority with "
+                               f"{sets.get(pr, 0):.1f} sets/week, under the "
+                               f"{pmin} floor."))
+
+    banned = physio.banned_movements(p)
+    for day, exs in week.items():
+        for e in exs:
+            for bad, why in banned:
+                if bad in e["name"].lower():
+                    v.append(("refusal", f"{where}{day}: {e['name']} -- {why}."))
+        v += [(k, f"{where}{day}: {m}") for k, m in
+              coherence.session_problems(exs, lib, p["equipment"], p["minutes"])]
+        v += [(k, f"{where}{day}: {m}") for k, m in coherence.pair_problems(day, exs)]
+        n = sum(e["sets"] for e in exs)
+        pr = sum(e["sets"] for e in exs if e.get("pair"))
+        mins = physio.session_minutes(p, n, pr)
+        if mins > p["minutes"] + 5:
+            v.append((level_for("SEC_PER_SET", "energy"),
+                      f"{where}{day} needs ~{mins:.0f} min against a "
+                      f"{p['minutes']} min budget ({n} sets at "
+                      f"{physio.sec_per_set(p)} s, a figure with no source "
+                      f"behind it)."))
+    return v, sets, freq
+
+def run(p, plan, foods, lib, acts=None, history=()):
     v = []
 
     stop = physio.life_stage_stop(p)
@@ -68,19 +155,32 @@ def run(p, plan, foods, lib, acts=None):
         physio.check_activities(p, acts)
         v += physio.activity_conflicts(p, acts)
 
-    # ---- training volume
-    sets, freq = {}, {}
-    for day, exs in plan["week"].items():
-        seen = set()
-        for e in exs:
-            m, n = e["muscle"], e["sets"]
-            sets[m] = sets.get(m, 0) + n
-            if m not in seen:
-                freq[m] = freq.get(m, 0) + 1; seen.add(m)
-            for s2 in e.get("also", []):
-                sets[s2] = sets.get(s2, 0) + n * 0.5
-                if s2 not in seen:
-                    freq[s2] = freq.get(s2, 0) + 1; seen.add(s2)
+    # ---- training volume, sessions, and every week the plan defines
+    #
+    # `week` is the full-volume training week. `week_overrides` is optional and
+    # holds a different week per block kind -- a deload week that states its
+    # own sets rather than relying on a sentence telling the reader to halve
+    # them. Both go through the SAME checks, which is the whole reason the
+    # checks moved into a function: an override that escaped them would be a
+    # prescription nobody audited, reaching a reader with the authority of one
+    # that was.
+    #
+    # The 24-week calendar varies calories and instructions by block. Until
+    # overrides existed, nothing varied the prescription, so week 1 and week 24
+    # printed identically and the document said so rather than implying the
+    # reduced weeks had been audited too.
+    wv, sets, freq = week_problems(p, plan["week"], lib)
+    v += wv
+    for kind, week in (plan.get("week_overrides") or {}).items():
+        if kind not in blocks.BLOCK_INSTRUCTION:
+            v.append(("refusal", f"week_overrides names the block '{kind}', "
+                                 f"which no block in the calendar is. The "
+                                 f"kinds are: "
+                                 f"{', '.join(sorted(blocks.BLOCK_INSTRUCTION))}."))
+            continue
+        ov, _, _ = week_problems(p, week, lib, label=f"{kind} week")
+        v += ov
+
     # The volume checks read plan["week"]; the calorie arithmetic reads
     # p["days"]. They were never compared, so a five-day plan audited at days=2
     # passed with zero violations while TDEE moved by 531 calories. Above 7 the
@@ -93,44 +193,14 @@ def run(p, plan, foods, lib, acts=None):
                            f"the profile says {p['days']} a week. The volume "
                            f"checks read the plan; the calorie target reads the "
                            f"profile."))
+    # What actually happened, if there is a record of it. Everything this
+    # raises is a flag: it is evidence about the evidence, and the decision it
+    # informs -- whether a weight that has not moved means the plan is wrong or
+    # means the plan was not done -- belongs to a person.
+    v += checkin.problems(history, p.get("days"),
+                          physio.tracked_lifts(p, plan))
     v += coherence.supplement_problems(plan, foods)
     v += coherence.swap_problems(plan, foods)
-    v += coherence.rep_range_problems(plan["week"], p["age"])
-    lo, hi = physio.volume_bounds(p)
-    pmin = physio.priority_min_sets(p)
-    goals = physio.size_goals(p)
-    for m in sorted(sets, key=lambda x: -sets[x]):
-        if m in FREQ_EXEMPT:
-            continue
-        pri = m in goals
-        if freq[m] < 2 and pri:
-            v.append(("floor", f"{m} is a priority trained {freq[m]}x/week."))
-        if sets[m] > hi:
-            v.append(("floor", f"{m} at {sets[m]:.1f} sets is past the {hi} set "
-                               f"ceiling for this training age."))
-    for pr in goals:
-        if sets.get(pr, 0) < pmin:
-            v.append(("floor", f"{pr} is a priority with {sets.get(pr,0):.1f} sets/week, "
-                               f"under the {pmin} floor."))
-
-    # ---- session coherence and length
-    banned = physio.banned_movements(p)
-    for day, exs in plan["week"].items():
-        for e in exs:
-            for bad, why in banned:
-                if bad in e["name"].lower():
-                    v.append(("refusal", f"{day}: {e['name']} -- {why}."))
-        v += [(k, f"{day}: {m}") for k, m in
-              coherence.session_problems(exs, lib, p["equipment"], p["minutes"])]
-        v += [(k, f"{day}: {m}") for k, m in coherence.pair_problems(day, exs)]
-        n = sum(e["sets"] for e in exs)
-        pr = sum(e["sets"] for e in exs if e.get("pair"))
-        mins = physio.session_minutes(p, n, pr)
-        if mins > p["minutes"] + 5:
-            v.append(("energy", f"{day} needs ~{mins:.0f} min against a "
-                                f"{p['minutes']} min budget ({n} sets at "
-                                f"{physio.sec_per_set(p)} s)."))
-
     # ---- meal coherence, on every day the plan defines
     days = {"training day": plan["day"]}
     if "day_rest" in plan:
@@ -201,8 +271,11 @@ def run(p, plan, foods, lib, acts=None):
         if prot < pf:
             v.append(("floor", f"{label}: protein {prot:.0f} g under the {pf} g floor."))
         if fat < physio.fat_floor_g(p):
-            v.append(("floor", f"{label}: fat {fat:.0f} g under the "
-                               f"{physio.fat_floor_g(p)} g floor."))
+            v.append((level_for("fat_floor_g"), f"{label}: fat {fat:.0f} g under the "
+                               f"{physio.fat_floor_g(p)} g floor. That floor is "
+                               f"0.6 g/kg, for which there is no identifiable "
+                               f"source; published guidance is a share of "
+                               f"energy, not grams per kilogram."))
         if fib < physio.fibre_target_g(kcal) - physio.FIBRE_TOLERANCE_G:
             v.append(("floor", f"{label}: fibre {fib:.0f} g under the "
                                f"{physio.fibre_target_g(kcal)} g target."))
@@ -230,16 +303,59 @@ def run(p, plan, foods, lib, acts=None):
                            f"calories against maintenance of {t_:.0f}. That is a "
                            f"surplus. The goal was accepted and nothing in the "
                            f"plan acts on it."))
+    # Energy availability, evaluated at both ends of the fat-free-mass error
+    # bar rather than at the point estimate alone.
+    #
+    # A leaner estimate means more fat-free mass to divide by, so the harsh end
+    # of the verdict comes from the HIGH end of the mass band. Three outcomes:
+    # clear at both ends and nothing is said; broken at both ends and the
+    # breach survives the estimate; straddling, and the engine has not found
+    # anything -- it has found that it cannot tell.
+    #
+    # Whether a robust breach blocks depends on who is reading. The floor was
+    # measured on 29 sedentary, regularly menstruating women over five days,
+    # against luteinising hormone pulsatility. For a woman that is the
+    # population it came from, and it blocks. For a man no equivalent threshold
+    # has ever been established, so it is reported and not enforced. That
+    # distinction lives in evidence.py under EA_FLOOR, and it is the reason the
+    # population field is recorded at all.
     ea, ffm = physio.energy_availability(p, weekly)
-    if ea < physio.EA_FLOOR:
-        v.append(("floor", f"Energy availability {ea} kcal per kg of fat-free "
-                           f"mass a day, under the {physio.EA_FLOOR} floor "
-                           f"(fat-free mass estimated at {ffm} kg). Raise "
-                           f"calories or train less."))
+    cost = physio.training_cost_kcal(p)
+    ffm_lo, ffm_hi = physio.fat_free_mass_band(p)
+    worst = round((weekly - cost) / ffm_hi, 1)
+    best = round((weekly - cost) / ffm_lo, 1)
+    floor = physio.EA_FLOOR
+    if worst < floor:
+        in_population = p.get("sex") == "f"
+        err = physio.RFM_PRECISION_POINTS["f" if in_population else "m"]
+        if best < floor:
+            v.append(("floor" if in_population else level_for("EA_FLOOR"),
+                      f"Energy availability is under the {floor} floor at both "
+                      f"ends of the estimate: {worst} at {ffm_hi} kg of "
+                      f"fat-free mass and {best} at {ffm_lo} kg (point "
+                      f"estimate {ea} at {ffm} kg). Raise calories or train "
+                      f"less."
+                      + ("" if in_population else
+                         " Reported rather than enforced: this floor was "
+                         "measured in sedentary women and no equivalent has "
+                         "been established in men.")))
+        else:
+            v.append(("flag",
+                      f"Energy availability {worst} to {best} kcal per kg of "
+                      f"fat-free mass a day straddles the {floor} floor: under "
+                      f"it if fat-free mass is {ffm_hi} kg, over it if "
+                      f"{ffm_lo} kg. The estimate carries {err} percentage "
+                      f"points of error, which is wider than the question. A "
+                      f"body-composition measurement would settle it; this "
+                      f"engine cannot."))
     wk = (t_ - weekly) * 7 / 7700
     if wk > physio.max_weekly_loss_kg(p):
-        v.append(("floor", f"Losing {wk:.2f} kg/week on the weekly average exceeds "
-                           f"the {physio.max_weekly_loss_kg(p)} kg cap."))
+        v.append((level_for("max_weekly_loss_kg"),
+                  f"Losing {wk:.2f} kg/week on the weekly average exceeds the "
+                  f"{physio.max_weekly_loss_kg(p)} kg cap. The cap is 0.75 per "
+                  f"cent of bodyweight, the midpoint of a recommended 0.5 to "
+                  f"1.0 per cent range; the one trial behind it compared 0.7 "
+                  f"against 1.4 with nothing in between."))
     kcal, prot, fat, carb, fib = day_totals["training day"]
 
     # ---- the floor day, which the document states calories and protein for
@@ -294,6 +410,10 @@ def main():
     ap.add_argument("--ingredients", default=INGREDIENTS)
     ap.add_argument("--exercises", default="data/exercises-home-gym.json")
     ap.add_argument("--activities", default="data/activities.json")
+    ap.add_argument("--checkins", default=None,
+                    help="weekly check-in file; defaults to the one named "
+                         "after the profile, and an absent file is an empty "
+                         "history rather than an error")
     a = ap.parse_args()
 
     p, plan = load(a.profile), load(a.plan)
@@ -301,7 +421,8 @@ def main():
     lib = {k: val for k, val in load(a.exercises).items() if not k.startswith("_")}
     acts = {k: val for k, val in load(a.activities).items() if not k.startswith("_")}
 
-    v, s = run(p, plan, foods, lib, acts)
+    history = checkin.load(a.checkins or checkin.default_path(a.profile))
+    v, s = run(p, plan, foods, lib, acts, history)
     print(f"AUDIT -- {p['name']}\n")
     print(f"  TDEE {s['tdee']:.0f}   weekly average intake {s['weekly']:.0f}   "
           f"loss {s['loss']:.2f} kg/wk (cap {physio.max_weekly_loss_kg(p)})")
@@ -310,14 +431,19 @@ def main():
               f"({t[1]/p['kg']:.2f} g/kg)  {t[2]:>4.0f} F  {t[3]:>4.0f} C  {t[4]:>4.1f} fibre")
     print(f"  weekly sets: " + "  ".join(
         f"{m} {n:.0f}" for m, n in sorted(s["sets"].items(), key=lambda x: -x[1])))
+    for line in checkin.lines(history):
+        print(f"  {line}")
     print()
     if not v:
         print("PASS  no violations")
         sys.exit(0)
     for k in PRECEDENCE:
         for kk, m in [x for x in v if x[0] == k]:
-            print(f"{kk.upper():<13} {m}")
-    sys.exit(1)
+            print(f"{severity.group(kk):<8} {kk.upper():<13} {m}")
+    code = severity.exit_code([k for k, _ in v])
+    print()
+    print(severity.VERDICT[code])
+    sys.exit(code)
 
 
 if __name__ == "__main__":

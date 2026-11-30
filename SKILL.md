@@ -5,8 +5,19 @@ description: Build a resistance training and eating plan for one person, and che
 
 # Training and eating plan
 
-Build the plan, then let the engine try to break it. Do not hand over anything
-`audit.py` has not passed.
+Build the plan, then let the engine try to break it.
+
+The engine does arithmetic, catches contradictions, and refuses on a short list
+of things that are not judgements. Everything that *is* a judgement is yours.
+That division is deliberate: a number with nothing behind it may be printed and
+may not refuse someone's plan, so the audit now tells you which of its own
+bounds it is prepared to enforce and which it is only reporting. `evidence.py`
+records where every threshold came from and what population it was measured on,
+and a bound whose number is a rule of thumb, or whose input this engine
+estimates rather than measures, can only ever raise a flag.
+
+Read the flags. Do not hand over anything with a line the audit says is
+blocking.
 
 ## Step 1 — intake
 
@@ -84,6 +95,13 @@ warm-up, progression rule, proximity to failure, deload rule, bad-day rules and
 a floor day. All of these are data, not prose you write in the handover — the
 renderer reads them.
 
+`week_overrides` is optional: a training week of its own per block kind
+(`reintroduction`, `build`, `deload`), for when a reduced week should state its
+sets rather than rely on a sentence telling the reader to halve them. Each
+override is audited exactly like the full-volume week. A kind with no override
+runs the full-volume week with its calendar instruction applied on top, which
+is the default and is what the document says.
+
 Two naming conventions the renderer depends on. Name at least one eating slot
 with the words "after training" or "pre-training", or the build fails with a
 missing `peri_workout` section. Include a `day_rest` as well as a `day`, or the
@@ -99,17 +117,37 @@ python3 audit.py --profile profiles/private-<name>.json \
                  --plan plans/private-<name>.json
 ```
 
-Exit 0 clean, 1 violations, 2 refusal.
+Three exit codes, and the middle one changed meaning:
 
-Fix violations **in the order printed**. They come out in precedence order, and
-a lower-ranked problem may never be fixed by breaking a higher-ranked one — do
-not solve a session-length problem by carrying food that will spoil, or a
-palatability problem by removing a protein floor. Re-run after every change.
+| Exit | Means | What you do |
+|---|---|---|
+| 2 | A life stage this engine does not plan for | Say so and refer out. Do not work around it. |
+| 1 | At least one blocking line | Fix every REFUSAL, SAFETY, FLOOR and ENERGY line, then re-run |
+| 0 | Nothing blocking | Read any FLAG, COHERENCE, DISTRIBUTION or PALATABILITY line, decide, hand over |
+
+Every line is printed with its group, so you can see at a glance which are
+which. Exit 0 with advisory lines is a normal and common result: it means the
+engine found something worth saying and does not consider itself entitled to
+stop you over it. It is not permission to skip reading them.
+
+Fix blocking violations **in the order printed**. They come out in precedence
+order, and a lower-ranked problem may never be fixed by breaking a higher-ranked
+one — do not solve a session-length problem by carrying food that will spoil, or
+a palatability problem by removing a protein floor. Re-run after every change.
 Expect three or four rounds; the first draft never passes.
 
-Exit code 2 is a refusal, not an obstacle. Under 18, pregnant, under 12 weeks
-postpartum, or 65 and over without medical clearance: say so and refer out. Do
-not work around it.
+Exit code 2 is under 18, pregnant, under 12 weeks postpartum, or 65 and over
+without medical clearance. It is checked before any violation is collected,
+because it is not a plan with a problem in it.
+
+A FLAG line is the engine saying it cannot decide. The commonest is the energy
+availability floor, which rests on a fat-free mass estimated from a waist
+measurement and carries four to five percentage points of error — wide enough
+that the resulting intake floor moves by a couple of hundred calories across
+it. The audit prints the verdict at both ends of that band. If both ends breach,
+the breach survives the estimate and you should treat it as real. If they
+straddle, the honest answer to the reader is that a body-composition
+measurement would settle it and this engine cannot.
 
 ## Step 5 — render and hand over
 
@@ -130,6 +168,29 @@ standing answers go to the appendix. Do not move them up, and do not add
 justification to the body — a test fails the build if the body contains
 "because", "evidence" or "the reason".
 
+## Step 4a — what actually happened
+
+Before changing anything about a plan someone is already on, read
+`checkins/private-<name>.json`. One row a week: date, weight, waist, sessions
+done against sessions planned, and the working weight on the lifts the measure
+table names. Nobody is asked to log daily, and nothing in the engine or the
+document should ever ask them to.
+
+Pass it with `--checkins`, or leave it and the audit looks for the file named
+after the profile. An absent file is an empty history, not an error.
+
+**Adherence before arithmetic.** If the trailing check-ins show the plan was not
+followed, a weight that has not moved is not evidence about the plan's numbers,
+and you may not change the calories or the volume on the strength of it. The
+audit raises a flag saying so, with the figures. The decision is still yours —
+eleven sessions out of fifteen is arguably enough to judge by — but make it
+knowingly, and say which you are doing.
+
+The same goes the other way. A tracked lift that has not moved across three
+followed weeks is reported, and that is a real signal: either the progression
+rule is not being applied or the top of the rep range is not being reached. Ask
+which before changing the programme.
+
 ## Rules that hold regardless of what is asked
 
 - **Nothing is regional except training.** No food, supplement or meal timing
@@ -142,6 +203,17 @@ justification to the body — a test fails the build if the body contains
   building new. Name which one is on offer.
 - **Some things a plan cannot fix.** `physio.py` returns referrals. Pass them on
   rather than planning around them.
+- **A number has to say where it came from.** Any threshold you add to
+  `physio.py`, `coherence.py` or `checkin.py` needs an entry in `evidence.py`
+  giving its tier, its source and the population it was measured on, or an
+  entry in `NOT_A_THRESHOLD` saying why it is not one. `test_evidence` fails
+  the build otherwise. Write "no identifiable source" when that is the truth —
+  thirteen of the current thirty-four say exactly that, and saying it is what
+  keeps them from being enforced as though they were measured.
+- **Weak numbers report, they do not refuse.** Do not reach for a `floor`
+  severity at a call site. Ask `audit.level_for` for the level and let the
+  registry decide, so that re-sourcing a number downgrades the gate without
+  anyone having to remember to edit the audit too.
 
 ## When someone asks about a claim
 

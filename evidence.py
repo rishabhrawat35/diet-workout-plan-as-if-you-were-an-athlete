@@ -1,0 +1,772 @@
+"""
+Where every number in this engine came from.
+
+physio.py held thirty thresholds and recorded the provenance of two of them, in
+comments: EA_FLOOR and AEROBIC_FLOOR_MIN. The rest were typed in from memory. A
+reader could not tell the World Health Organization's 150 minutes from a step
+size someone chose on the spot, and neither could the engine: both arrived at
+the audit as a bare number and both came out as the same kind of violation.
+
+This module is the answer to a standing rule -- whoever states a figure has to
+say where it came from -- applied to the engine's own figures rather than only
+to the ones it prints about food.
+
+Two independent sourcing passes were run over the whole list and only their
+agreements were kept. Where they disagreed on tier, the lower one is recorded.
+That reconciliation found four substantive errors rather than merely absent
+citations, each noted on the entry concerned.
+
+## Fields
+
+    tier        strong    a measured quantity, or an official body's own
+                          quantitative recommendation.
+                moderate  the direction is well supported; the exact number is
+                          a judgement, an interpolation or a midpoint.
+                weak      a rule of thumb with no identifiable measurement
+                          behind it.
+    source      author and year, or organisation and document. "No identifiable
+                source" is a real and useful answer, and seven entries carry it.
+    population  who the number was measured on. This is the field that matters,
+                because every one of these is applied to one individual who is
+                usually not in it.
+    estimate    True when the quantity the threshold is compared against is
+                estimated by this engine rather than measured. A sound number
+                applied to an estimated input cannot tell a breach from its own
+                error bar.
+    label       what a reader should see. Not derivable from the key: an
+                earlier version of this engine printed "epa_dha:" straight into
+                a document, and the key names are for the code.
+    note        only where something important would otherwise be lost.
+
+The value itself is deliberately NOT a field here. It lives in physio.py and
+coherence.py, which stay the single source of truth; render.py prints the live
+value beside the provenance. A copy here would drift.
+"""
+
+RULES = {
+
+    # ---------------------------------------------------------------- energy
+
+    "bmr": dict(
+        label="Resting metabolic rate",
+        tier="strong",
+        source="Mifflin et al. 1990, Am J Clin Nutr 51:241. Predictive equation "
+               "for resting energy expenditure.",
+        population="498 healthy adults, 247 male and 251 female, aged 19 to 78, "
+                   "both lean and obese, measured by indirect calorimetry.",
+        estimate=True,
+        note="Predicts a group mean. Individual error is routinely 10 per cent "
+             "either way, which is why a measured maintenance figure "
+             "overrides it wherever one exists.",
+    ),
+
+    "activity_factor": dict(
+        label="Activity multiplier on resting rate",
+        tier="weak",
+        source="No identifiable source. The job and step terms are this "
+               "engine's own; the 0.06 per training day term reproduces a "
+               "standard activity-multiplier band of unclear origin.",
+        population="None. Activity multiplier tables describe populations who "
+                   "train a given number of times a week and bundle their "
+                   "general daytime activity with it.",
+        estimate=True,
+        note="Its own docstring records that it credits roughly 737 calories a "
+             "session for someone training five times a week against a real "
+             "cost near 300, and that it was wrong by 17 per cent for a real "
+             "person. Superseded wherever a measured maintenance figure "
+             "exists.",
+    ),
+
+    "RESISTANCE_MET": dict(
+        label="Energy cost of a gym session",
+        tier="moderate",
+        source="Compendium of Physical Activities, conditioning category. Code "
+               "02052, weight training focused on squats and deadlifts at slow "
+               "or explosive effort, is 5.0 METs.",
+        population="Compendium values come from small indirect-calorimetry "
+                   "studies in mostly young healthy adults; resistance-training "
+                   "coverage is thin and several entries are estimated rather "
+                   "than measured.",
+        estimate=True,
+        note="CORRECTED. 5.0 METs is the code for squats and deadlifts "
+             "specifically. The code that matches a mixed session of 8 to 15 "
+             "repetitions, 02054, is 3.5 METs. Pricing general resistance work "
+             "at 5.0 overstated it by about 40 per cent, and because this "
+             "figure is subtracted when energy availability is worked out, "
+             "overstating it made the plan look harsher than it was.",
+    ),
+
+    "EA_FLOOR": dict(
+        label="Energy availability floor",
+        tier="moderate",
+        source="Loucks & Thuma 2003, J Clin Endocrinol Metab 88:297. Adopted as "
+               "a quantitative cut-off by the ACSM female athlete triad "
+               "position stand and the IOC RED-S consensus statements.",
+        population="29 young, habitually sedentary, regularly menstruating "
+                   "women with normal body composition. Five-day exposures in "
+                   "the early follicular phase, at 10, 20, 30 or 45 kcal per kg "
+                   "of LEAN body mass against a fixed exercise cost. The "
+                   "measured outcome was luteinising hormone pulsatility.",
+        estimate=True,
+        note="No equivalent threshold has ever been established in men, and the "
+             "original is per kg of lean body mass rather than fat-free mass. "
+             "Williams 2015 reports a linear dose-response with no threshold at "
+             "all. Both sourcing passes agreed this cannot carry a refusal for "
+             "a male reader; one rated it strong on the strength of its "
+             "adoption, the other moderate on the strength of its evidence, and "
+             "the lower rating is recorded here.",
+    ),
+
+    "RFM_PRECISION_POINTS": dict(
+        label="Error bar on that fat-free mass estimate",
+        tier="strong",
+        source="Woolcott & Bergman 2018, validation set: interquartile "
+               "precision against DXA of 4.2 percentage points of body fat for "
+               "men and 4.9 for women.",
+        population="The same NHANES validation set as the estimate it "
+                   "qualifies: adults aged 20 to 69, three ethnic groups, "
+                   "no South Asian population.",
+        estimate=False,
+        note="This is the error bar itself, so it is measured even though "
+             "everything it qualifies is an estimate. Kept per sex because the "
+             "paper reports it per sex.",
+    ),
+
+    "fat_free_mass_kg": dict(
+        label="Fat-free mass, estimated from waist and height",
+        tier="strong",
+        source="Woolcott & Bergman 2018, Scientific Reports 8:10980. Relative "
+               "fat mass: 64 minus 20 times height over waist, plus 12 for women.",
+        population="Derived on NHANES 1999-2004, 12,581 adults aged 20 to 85; "
+                   "validated on NHANES 2005-2006, 3,456 adults aged 20 to 69. "
+                   "Mexican-American, European-American and African-American "
+                   "only. The authors state other groups could not be reliably "
+                   "estimated. No South Asian population in the derivation data.",
+        estimate=True,
+        note="There is no single headline error figure. Median bias against DXA "
+             "is under one percentage point, but interquartile precision is 4.2 "
+             "points for men and 4.9 for women, so an individual estimate is "
+             "fairly described as plus or minus four to five points of body fat. "
+             "That error bar is what the flag severity exists to carry.",
+    ),
+
+    # ---------------------------------------------------------------- macros
+
+    "protein_target_g": dict(
+        label="Protein floor and target per kg of bodyweight",
+        tier="moderate",
+        source="Maintenance figure from Morton et al. 2018, Br J Sports Med "
+               "52:376, whose breakpoint is 1.62 g/kg/day. Deficit figures from "
+               "Longland et al. 2016, Am J Clin Nutr 103:738, Pasiakos et al. "
+               "2013 and Hector & Phillips 2018, Int J Sport Nutr Exerc Metab "
+               "28:170.",
+        population="Morton pooled 49 studies and 1,863 participants, "
+                   "predominantly young men, trained and untrained, mostly at "
+                   "or above energy balance; only 10 studies were in "
+                   "resistance-trained people. Longland used 40 young "
+                   "overweight men over four weeks.",
+        estimate=False,
+        note="Morton's breakpoint is not statistically significant: 1.62 g/kg "
+             "with a confidence interval of 1.03 to 2.20. The specific bands "
+             "here, 1.9 to 2.1 in a deficit and 1.6 to 1.8 out of one, are "
+             "interpolations inside well-supported ranges; no source states "
+             "either pair. Protein grams are counted from the food file rather "
+             "than estimated, which is why this one may still block.",
+    ),
+
+    "dose_g": dict(
+        label="Protein in one sitting before the response saturates",
+        tier="moderate",
+        source="Schoenfeld & Aragon 2018, J Int Soc Sports Nutr 15:10, which "
+               "recommends 0.4 g/kg per meal across a minimum of four meals. "
+               "The older-adult figure is Moore et al. 2015, J Gerontol A.",
+        population="Acute myofibrillar protein synthesis measurements in young "
+                   "resistance-trained men given a single bolus of fast-digesting "
+                   "protein, typically 8 to 30 per study. Moore compared men of "
+                   "about 71 years with men of about 22.",
+        estimate=False,
+        note="CORRECTED. The older-adult dose was 0.55 g/kg here and no source "
+             "says that. Moore's measured plateau in older men is 0.40 plus or "
+             "minus 0.19 g/kg of BODYWEIGHT, which is 0.60 g/kg of LEAN mass -- "
+             "both sourcing passes independently concluded 0.55 arrived through "
+             "a bodyweight-for-lean-mass unit mix-up. Now 0.40 for everyone, "
+             "which is also what Schoenfeld and Aragon recommend. 0.4 is itself "
+             "a practical target carrying a two-standard-deviation safety margin "
+             "over a measured 0.25, not a measured ceiling.",
+    ),
+
+    "distribution_ok": dict(
+        label="How many sittings must reach that dose",
+        tier="moderate",
+        source="Mamerow et al. 2014, J Nutr 144:876, and Areta et al. 2013, "
+               "J Physiol 591:2319.",
+        population="Mamerow used 8 healthy adults, 5 men and 3 women, aged 25 to "
+                   "55, physically active but not trained. Areta used 24 young "
+                   "resistance-trained men over a single 12-hour recovery period.",
+        estimate=False,
+        note="Both are short acute tracer studies in very small samples, and "
+             "longer-term training trials have not shown distribution to change "
+             "lean mass. Counter-evidence exists: Arnal 1999 found a "
+             "single-meal pattern preserved fat-free mass better in elderly "
+             "women. The requirement of three occasions is one below the "
+             "published recommendation of four, so it is deliberately the more "
+             "permissive of the two.",
+    ),
+
+    "fat_floor_g": dict(
+        label="Dietary fat floor per kg of bodyweight",
+        tier="weak",
+        source="No identifiable source for 0.6 g/kg. Published guidance is "
+               "expressed as a share of energy instead: 20 to 35 per cent of "
+               "energy in the Institute of Medicine's acceptable range, and 15 "
+               "to 20 per cent at the low end for contest preparation in Helms "
+               "et al. 2014.",
+        population="None. No population has had a gram-per-kilogram fat floor "
+                   "measured on it, because the recommendations are not "
+                   "expressed that way.",
+        estimate=False,
+        note="For an 80 kg person 0.6 g/kg lands at about 19 per cent of a 2,300 "
+             "calorie diet, inside the published range -- but that is "
+             "arithmetic coincidence, not provenance. The real constraints in "
+             "the literature are essential fatty acid adequacy and, in women, "
+             "very low fat alongside low energy availability.",
+    ),
+
+    "fibre_target_g": dict(
+        label="Fibre target per 1,000 calories",
+        tier="strong",
+        source="Institute of Medicine 2002, Dietary Reference Intakes for "
+               "Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, "
+               "Protein and Amino Acids. The adequate intake for total fibre is "
+               "14 g per 1,000 kcal.",
+        population="US and Canadian general-population adults. Derived from "
+                   "prospective observational cohorts relating fibre intake "
+                   "measured by food frequency questionnaire to coronary heart "
+                   "disease, including the NHANES I follow-up and the Health "
+                   "Professionals cohort. Not from controlled fibre trials.",
+        estimate=False,
+        note="An official quantitative recommendation, which is why it rates "
+             "strong, but 14 g is a pooled-cohort inflection rather than an "
+             "individual requirement. The IOM applied the same ratio to "
+             "children and older adults while acknowledging little data there.",
+    ),
+
+    "FIBRE_TOLERANCE_G": dict(
+        label="Rounding allowance on the fibre target",
+        tier="weak",
+        source="No identifiable source. This engine's own rounding allowance.",
+        population="None.",
+        estimate=False,
+        note="One gram of slack on a target whose own basis is epidemiological. "
+             "Harmless, and it exists so a rounding difference does not read as "
+             "a violation.",
+    ),
+
+    "fluid_ml": dict(
+        label="Daily fluid, and the additions for heat and training",
+        tier="weak",
+        source="No identifiable source for 33 ml/kg; it is the midpoint of a 30 "
+               "to 35 ml/kg convention used in clinical and geriatric nutrition "
+               "practice. Official figures are absolute instead: the Institute "
+               "of Medicine 2004 gives 3.7 litres a day of total water for men "
+               "and 2.7 for women, EFSA 2010 gives 2.5 and 2.0. Neither 500 ml "
+               "increment has an identifiable source.",
+        population="The official intakes are median observed intakes of "
+                   "apparently healthy, non-heat-exposed adults, so they "
+                   "describe what people drink rather than what they need. The "
+                   "30 to 35 ml/kg convention comes from hospitalised and older "
+                   "patients.",
+        estimate=True,
+        note="The ACSM fluid replacement position stand prescribes replacement "
+             "against individually measured sweat rate, which ranges from about "
+             "0.5 to 2.0 litres an hour. A flat 500 ml for training is far too "
+             "little for the top of that range and unnecessary at the bottom, "
+             "so the two increments are the weakest part of this threshold.",
+    ),
+
+    "COOKING_FAT_G": dict(
+        label="Added cooking fat landing in one serving",
+        tier="weak",
+        source="No identifiable source. No dietary survey, food composition "
+               "table or recipe database publishes per-serving added-fat tiers "
+               "for Indian home cooking. The nearest official quantity is the "
+               "ICMR-NIN Dietary Guidelines for Indians 2024, which gives daily "
+               "visible fat targets of 25 to 30 g for adults and does not "
+               "decompose them per serving.",
+        population="None.",
+        estimate=True,
+        note="Plausible as buckets for someone to self-report against, and "
+             "back-calculable from the daily targets, but nothing measured sits "
+             "behind the four values. Its own docstring records that the first "
+             "version used the measured figure for a kitchen where nobody "
+             "measures and ran 210 calories a day light as a result, which is "
+             "the strongest argument for asking rather than assuming.",
+    ),
+
+    # ---------------------------------------------------------------- rates and recovery
+
+    "max_weekly_loss_kg": dict(
+        label="Fastest weight loss allowed per week",
+        tier="moderate",
+        source="Garthe et al. 2011, Int J Sport Nutr Exerc Metab 21:97, which "
+               "compared 0.7 per cent a week against 1.4 per cent. The "
+               "recommended range of 0.5 to 1.0 per cent a week is from Helms, "
+               "Aragon & Fitschen 2014, J Int Soc Sports Nutr 11:20.",
+        population="Garthe used about 24 elite Norwegian athletes of both sexes, "
+                   "mean age roughly 22, already lean, in weight-class and "
+                   "aesthetic sports, all resistance training through the diet. "
+                   "Helms is a narrative review whose evidence base is almost "
+                   "entirely young male bodybuilders.",
+        estimate=True,
+        note="No source states 0.75 per cent. It is the midpoint of the Helms "
+             "range, and the one trial behind it tested 0.7 against 1.4 with "
+             "nothing in between, so there is no measured breakpoint anywhere "
+             "near it. The predicted loss it is compared against also depends on "
+             "maintenance calories and on 7,700 kcal per kilogram, both estimates.",
+    ),
+
+    "deload_every_weeks": dict(
+        label="How often an easy training week falls",
+        tier="weak",
+        source="Bell et al., A Practical Approach to Deloading, Strength and "
+               "Conditioning Journal, recommends every 4 to 8 weeks while "
+               "stating there is a clear absence of high-quality experimental "
+               "research on the objective benefits of deloading. Its companion "
+               "survey of 246 competitive strength and physique athletes who "
+               "deload reports a practised interval of 5.6 plus or minus 2.3 "
+               "weeks. The age steps at 40 and 55 and the sleep trigger at 6.5 "
+               "hours have no identifiable source.",
+        population="Self-selected survey respondents and coach interviews, "
+                   "predominantly young male competitive lifters. No outcome "
+                   "measurement, no age stratification, no sleep data.",
+        estimate=False,
+        note="Eight weeks sits at the top of the only published range and above "
+             "what the surveyed athletes actually do. The three modifiers are "
+             "this engine's invention. Advisory, printed in the calendar, and it "
+             "gates nothing.",
+    ),
+
+    "diet_break_due_weeks": dict(
+        label="How often a diet break falls",
+        tier="weak",
+        source="The concept is supported by Byrne et al. 2018, Int J Obes 42:129 "
+               "(MATADOR) and Peos et al. 2021, J Clin Med 10:1114 (ICECAP). "
+               "Neither tested a 12-week interval, and the 8-week short-sleep "
+               "variant has no identifiable source.",
+        population="MATADOR randomised 51 sedentary men with obesity, aged 25 to "
+                   "54, and used two weeks of restriction alternating with two "
+                   "weeks of energy balance throughout -- a schedule roughly six "
+                   "times more frequent than 12 weeks. ICECAP used "
+                   "resistance-trained men and women with two-week breaks inside "
+                   "a 12-week diet.",
+        estimate=False,
+        note="The population behind the strongest diet-break evidence is "
+             "sedentary men with obesity, which is close to the opposite of a "
+             "resistance-training reader. Benefit of breaks: supported. This "
+             "interval: a judgement.",
+    ),
+
+    "caffeine_cutoff_h_before_bed": dict(
+        label="Caffeine cutoff before bed",
+        tier="moderate",
+        source="Gardiner et al. 2023, Sleep Medicine Reviews 69:101764. The "
+               "meta-regression gives at least 8.8 hours before bed for a 107 mg "
+               "coffee and at least 13.2 hours for a 217.5 mg pre-workout serve.",
+        population="24 studies, healthy adults aged 18 to 65, both sexes, mainly "
+                   "low to moderate habitual caffeine users. The authors warn it "
+                   "may not generalise to adolescents, adults over 65, "
+                   "caffeine-naive people or heavy habitual users.",
+        estimate=True,
+        note="The 8 to 10 hour band brackets the measured figure for a "
+             "coffee-sized dose and is far too short for a pre-workout dose, "
+             "where the same model gives over 13 hours. A dose-dependent cutoff "
+             "would be more faithful to the source, and this engine does not ask "
+             "what dose the reader takes.",
+    ),
+
+    # ---------------------------------------------------------------- volume and sessions
+
+    "volume_bounds": dict(
+        label="Weekly sets per muscle, lower bound and ceiling",
+        tier="moderate",
+        source="Lower end from Schoenfeld, Ogborn & Krieger 2017, J Sports Sci "
+               "35:1073. Upper band from Baz-Valle et al. 2022, J Hum Kinet "
+               "81:199, which concludes 12 to 20 weekly sets per muscle group. "
+               "No identifiable source for stratifying the ceiling by training "
+               "age.",
+        population="Baz-Valle pooled 7 studies and 241 participants, men only, "
+                   "aged 18 to 35, each with at least about a year of training. "
+                   "Schoenfeld's meta-analysis pooled mostly young men, trained "
+                   "and untrained.",
+        estimate=False,
+        note="Two findings this engine had wrong. First, the best current "
+             "meta-regression (Pelland et al. 2024, 67 studies, 2,058 "
+             "participants) finds hypertrophy still rising with volume and "
+             "identifies no ceiling, so a hard cap is a judgement about "
+             "recoverable workload, not a measured limit. Second, the age trim "
+             "is unsupported and possibly backwards: the scoping review of "
+             "recovery from resistance exercise in older adults declines to "
+             "conclude that age slows recovery, and four of five studies found "
+             "SMALLER damage markers in older men than younger. Both sourcing "
+             "passes reached this independently. The trim is kept as a "
+             "conservative default and labelled, not presented as evidence.",
+    ),
+
+    "priority_min_sets": dict(
+        label="Extra weekly sets for a muscle named as a goal",
+        tier="weak",
+        source="No identifiable source. It is the lower volume bound plus two.",
+        population="None.",
+        estimate=False,
+        note="A reasonable way to say a muscle someone named as a goal should "
+             "get more than the general minimum, but the two is arbitrary.",
+    ),
+
+    "SEC_PER_SET": dict(
+        label="Seconds a working set takes, including rest",
+        tier="weak",
+        source="No identifiable source for any of the three values. "
+               "Occupancy-adjusted per-set times do not exist in the "
+               "literature. The nearest published quantities are inter-set rest "
+               "recommendations of roughly one to three minutes.",
+        population="None.",
+        estimate=True,
+        note="Internally coherent engineering estimates for predicting session "
+             "length, which is a legitimate use. They are not measurements, and "
+             "the busy-shared-empty gradient is assumption, so a session-length "
+             "breach may only flag.",
+    ),
+
+    "WARMUP_SEC": dict(
+        label="Warm-up time built into every session",
+        tier="weak",
+        source="No identifiable source for eight minutes.",
+        population="None.",
+        estimate=True,
+    ),
+
+    "PAIRED_FACTOR": dict(
+        label="Time saved by alternating two exercises",
+        tier="moderate",
+        source="Weakley et al. 2024, systematic review and meta-analysis of "
+               "superset against traditional resistance training, which reports "
+               "a time reduction of about 37 per cent, equivalent to 0.63 of "
+               "straight-set duration.",
+        population="19 studies, 313 participants: 232 male, 66 female, 15 "
+                   "unreported. Mostly young adults with study means in the "
+                   "early to mid twenties. Fifteen studies required at least "
+                   "about six months of training experience.",
+        estimate=True,
+        note="0.65 is well aimed but thinly measured: the efficiency estimate "
+             "rests on two studies with high heterogeneity, and the 37 per cent "
+             "figure is a discussion statement rather than a pooled estimate. "
+             "The real saving depends on how the pair is configured.",
+    ),
+
+    "MIN_TOP_REPS_65": dict(
+        label="Lowest top-of-range reps allowed from age 65",
+        tier="weak",
+        source="No identifiable source for the six-rep floor or the age-65 "
+               "boundary. The governing guidance points the other way: Fragala "
+               "et al. 2019, J Strength Cond Res 33:2019, the NSCA position "
+               "statement on resistance training for older adults, recommends 6 "
+               "to 12 repetitions for strength and progression to 70 to 85 per "
+               "cent of one-repetition maximum in healthy older adults. The "
+               "ACSM position stand on older adults permits the same loading.",
+        population="Both statements address generally healthy community-dwelling "
+                   "adults aged 65 and over, of both sexes, mostly untrained at "
+                   "baseline. Heavy-loading trials have been run safely in this "
+                   "group.",
+        estimate=False,
+        note="DEMOTED. This raised a refusal. The NSCA statement's own strength "
+             "range starts at exactly six repetitions rather than above it, so "
+             "the rule as written is stricter than the guideline it appears to "
+             "derive from. Fragala does note that injuries in older lifters "
+             "associate with repeated heavy loaded exercise alongside poor "
+             "technique, so the direction has support and it stays as a flag -- "
+             "a conservative default for an unsupervised novice, which is what "
+             "it always was.",
+    ),
+
+    # ---------------------------------------------------------------- body composition
+
+    "waist_height_flag": dict(
+        label="Waist as a share of height",
+        tier="strong",
+        source="NICE guideline NG246, overweight and obesity management: 0.4 to "
+               "0.49 healthy, 0.5 to 0.59 increased risk, 0.6 and above high "
+               "risk. Underlying evidence is Ashwell, Gunn & Gibson 2012, "
+               "Obesity Reviews.",
+        population="NICE applies the classification to adults of both sexes and "
+                   "all ethnicities with a body mass index under 35, explicitly "
+                   "including people with high muscle mass, and to children from "
+                   "age 5. The meta-analysis pooled around 300,000 adults, mostly "
+                   "cross-sectional, against cardiometabolic risk factors rather "
+                   "than hard endpoints.",
+        estimate=False,
+        note="The one boundary worth carrying forward is that NICE does not "
+             "recommend the ratio at a body mass index of 35 or above.",
+    ),
+
+    "deficit_stop_waist_cm": dict(
+        label="Waist at which this engine stops asking for a deficit",
+        tier="weak",
+        source="The 0.5 ratio itself is NICE NG246, as above. There is no source "
+               "for using it as a point at which to STOP dieting.",
+        population="The same NICE population as the waist-to-height "
+                   "classification above: one in which 0.5 marks the lower "
+                   "edge of increased cardiometabolic risk, not a point at "
+                   "which anyone stopped dieting.",
+        estimate=False,
+        note="DEMOTED. A risk screening threshold has been repurposed as a "
+             "stopping rule, which is not what it measures. Reaching 0.5 means "
+             "leaving the increased-risk band, not that further fat loss is "
+             "unwise. It now flags.",
+    ),
+
+    "healthy_bodyfat_range": dict(
+        label="Healthy body-fat range",
+        tier="moderate",
+        source="Gallagher et al. 2000, Am J Clin Nutr 72:694, which derives "
+               "healthy body-fat bands by anchoring them to the body mass index "
+               "range 18.5 to 25, reported by sex and by age band.",
+        population="Pooled multi-ethnic adult samples, African-American, "
+                   "European-American and Asian, with body fat by multi-"
+                   "compartment or DXA reference methods.",
+        estimate=True,
+        note="CORRECTED. The women's band was 18 to 30 per cent. Gallagher's "
+             "measured healthy range for women aged 20 to 39 is 21.0 to 32.9, so "
+             "the lower bound sat about three points below the measured floor "
+             "and the upper bound truncated it. Both sourcing passes flagged the "
+             "women's range independently. Now 21 to 33 for women; the men's 10 "
+             "to 20 is close to the source's 8.0 to 19.9 and is unchanged. The "
+             "range is compared against a body-fat figure this engine estimates, "
+             "so it flags either way.",
+    ),
+
+    # ---------------------------------------------------------------- activity and safety
+
+    "AEROBIC_FLOOR_MIN": dict(
+        label="Weekly aerobic minutes for an endurance goal",
+        tier="strong",
+        source="World Health Organization 2020 guidelines on physical activity "
+               "and sedentary behaviour (Bull et al., Br J Sports Med 54:1451): "
+               "150 to 300 minutes of moderate-intensity aerobic activity a week "
+               "for adults. The same figure appears in the US Physical Activity "
+               "Guidelines for Americans, second edition.",
+        population="General-population adults aged 18 to 64, both sexes, derived "
+                   "from systematic reviews of large prospective cohorts against "
+                   "all-cause and cardiovascular mortality.",
+        estimate=False,
+        note="A population-level minimum on a continuous dose-response curve "
+             "with no biological threshold, and the curve is steepest well below "
+             "150 minutes. It is a public-health decision point, which is "
+             "exactly how the document should describe it.",
+    ),
+
+    "life_stage_stop": dict(
+        label="Ages and life stages that stop the plan entirely",
+        tier="moderate",
+        source="Under 18: ACSM and NSCA youth resistance training guidance, "
+               "which calls for supervision by someone qualified in youth "
+               "training rather than a generated programme. Pregnancy and the "
+               "first twelve weeks postpartum: ACOG Committee Opinion 804 on "
+               "physical activity during pregnancy and the postpartum period. "
+               "Age 65 with medical clearance: ACSM pre-participation "
+               "screening guidance.",
+        population="Each boundary comes from guidance addressed to its own "
+                   "group -- adolescents, pregnant and postpartum women, older "
+                   "adults -- rather than from a measurement in a general "
+                   "population.",
+        estimate=False,
+        note="The four ages here are the only thresholds in this engine that "
+             "produce a stop rather than a violation, and they are the only "
+             "ones where being wrong is not recoverable by editing the plan. "
+             "Twelve weeks is a conventional review point rather than a "
+             "measured return-to-loading date, and individual recovery varies "
+             "widely either side of it; the rule defers to a clinician instead "
+             "of estimating, which is the right answer at that boundary even "
+             "though the number is conventional.",
+    ),
+
+    "carried_hold_limit_h": dict(
+        label="Hours a carried meal may be held",
+        tier="strong",
+        source="Time-and-temperature control for safety, as set out in the FDA "
+               "Food Code: cumulative time in the 5 to 60 degree Celsius danger "
+               "zone, four hours at ambient temperature for food that will not "
+               "be reheated.",
+        population="Not a population threshold. It is microbial growth kinetics "
+                   "for the organisms of concern, measured in food rather than "
+                   "in people.",
+        estimate=False,
+        note="This is the one threshold in the engine that is neither a "
+             "judgement nor an estimate, and the only reason food safety "
+             "outranks every other bound. It is the one exemption from the "
+             "rule that a bound is enforced only when it is anchored and "
+             "measured: this one refuses outright.",
+    ),
+
+    # ---------------------------------------------------------------- coherence
+
+    "ADHERENCE_FLOOR": dict(
+        label="Share of planned sessions below which nothing is concluded",
+        tier="weak",
+        source="No identifiable source. This engine's own judgement about when "
+               "a measurement is too confounded by missed sessions to act on.",
+        population="None.",
+        estimate=False,
+        note="Deliberately weak, which means it can only ever raise a "
+             "flag. A reader looking at 11 sessions out of 15 and "
+             "deciding that is enough to judge by is making a defensible call; "
+             "the engine may not make it for them.",
+    ),
+
+    "TRAILING_WEEKS": dict(
+        label="How many check-ins the history reads back",
+        tier="weak",
+        source="No identifiable source. Three weeks is how far back this engine "
+               "looks when reading a history.",
+        population="None.",
+        estimate=False,
+        note="Short enough that a change is recent and long enough that one "
+             "bad week does not decide it. Both of those are judgements.",
+    ),
+
+    "PROTEIN_G_THRESHOLD": dict(
+        label="Protein a food must carry to count as a source",
+        tier="weak",
+        source="No identifiable source. This engine's own cut for deciding "
+               "whether a food counts as carrying protein.",
+        population="None.",
+        estimate=False,
+        note="Bookkeeping, not physiology.",
+    ),
+
+    "SWAP_TOLERANCE": dict(
+        label="How far a swap may move a meal's calories or protein",
+        tier="weak",
+        source="No identifiable source. This engine's own allowance for how far "
+               "a substitution may move a meal's calories or protein.",
+        population="None.",
+        estimate=False,
+        note="Bookkeeping. It exists because a swap table once offered 50 g of "
+             "paneer for two eggs and two whites, which is 90 per cent out on "
+             "protein.",
+    ),
+}
+
+
+# Names in physio.py and coherence.py that carry a number but are not a
+# threshold a plan is judged against. Listed so test_evidence can insist that
+# every public name is in exactly one of the two sets, which is what stops this
+# registry falling behind the code.
+NOT_A_THRESHOLD = {
+    "REQUIRED": "the list of intake fields, not a number",
+    "NOT_GATED": "which fields may be absent, not a number",
+    "FEMALE_ONLY": "which fields apply to women, not a number",
+    "GOAL_WANTS": "the vocabulary of goals",
+    "GOAL_EFFECT": "what each goal causes, in words",
+    "ENUMS": "permitted values for enumerated fields",
+    "INJURY_MAP": "contraindicated movements and the mechanism for each",
+    "PATTERN_RISK": "micronutrients a food pattern can miss",
+    "MEAL_ROLES": "the vocabulary of meal roles",
+    "PER_SERVING_CLAIM": "a regular expression",
+    "NUTRIENT_CLASSES": "food classes, not a number",
+    "PROTEIN_TAGS": "which tags mark a protein source",
+
+    # Functions that carry a numeric literal but set no threshold of their own:
+    # they either apply one recorded above, or they convert units. Listed
+    # individually so that "not a threshold" and "nobody got round to it"
+    # cannot look the same, which is the same reason ledger.NOT_DECISIONS is
+    # spelled out.
+    "tdee": "sums a measured or predicted base with activity; the 0.0 is an "
+            "empty-activity default",
+    "activity_kcal": "prices the activity library; the 7 is days in a week",
+    "training_cost_kcal": "applies RESISTANCE_MET; the 3.5 and 200 are the "
+                          "definition of a MET in kcal, not a judgement",
+    "energy_availability": "divides intake less training cost by fat-free "
+                           "mass; the threshold it is read against is EA_FLOOR",
+    "in_deficit": "compares the weekly average against maintenance; the 7 is "
+                  "days in a week",
+    "sec_per_set": "reads SEC_PER_SET; the 200 is that table's default",
+    "session_minutes": "sums WARMUP_SEC and per-set times; the 60 is seconds "
+                       "in a minute",
+    "tracked_lifts": "picks which lifts the measure table names; the number is "
+                     "how many, not a bound",
+
+    # checkin.py reports what happened. It sets no bound except
+    # ADHERENCE_FLOOR, which is recorded above.
+    "trailing": "slices the last few rows; the number is how many rows",
+    "adherence": "divides sessions done by sessions planned",
+    "rate_kg_per_week": "divides a weight change by the number of weeks; the "
+                        "3 is decimal places",
+    "waist_change_cm": "subtracts two recorded measurements; the 1 is decimal "
+                       "places",
+    "load_change_kg": "subtracts two recorded working weights; the 1 is "
+                      "decimal places",
+    "stalled": "lists tracked lifts that did not go up; the comparison is "
+               "against zero movement, not against a bound",
+}
+
+
+# Thresholds a plan cannot breach. They are inputs the engine computes WITH --
+# a predicted resting rate, an estimated fat-free mass, the error bar on that
+# estimate, a MET value, a rounding allowance, a bookkeeping cut -- rather than
+# bounds a plan is measured against.
+#
+# The distinction has to be recorded because it is not derivable. The error bar
+# on fat-free mass is a measured quantity with no estimate underneath it, so the
+# rule below rates it enforceable, and the document duly printed "Error bar on
+# that fat-free mass estimate -- can stop the plan", which is not true of
+# anything. An input cannot be breached.
+NOT_A_BOUND = {
+    "bmr", "activity_factor", "RESISTANCE_MET", "fat_free_mass_kg",
+    "RFM_PRECISION_POINTS", "COOKING_FAT_G", "FIBRE_TOLERANCE_G",
+    "PROTEIN_G_THRESHOLD", "TRAILING_WEEKS", "fluid_ml",
+    "deload_every_weeks", "diet_break_due_weeks",
+    "caffeine_cutoff_h_before_bed", "waist_height_flag",
+    "deficit_stop_waist_cm", "healthy_bodyfat_range",
+}
+
+
+def bounds(key):
+    """Whether a plan can breach this, or whether it is an input."""
+    return key not in NOT_A_BOUND
+
+
+def role(key):
+    """What this threshold does, in words a reader can act on."""
+    if not bounds(key):
+        return "an input this engine computes with, not a bound"
+    return "enforced" if may_block(key) else "reported, not enforced"
+
+
+def may_block(key):
+    """Whether breaching this threshold may block a hand-over, or may only flag.
+
+    A threshold blocks when the number is anchored in something AND the quantity
+    it is compared against is measured rather than estimated. Everything else
+    flags, for two different reasons that happen to have the same remedy: a weak
+    number has nothing behind it to enforce, and a sound number applied to an
+    estimated input cannot tell a real breach from its own error bar.
+
+    carried_hold_limit_h is exempt and refuses, because microbial growth is
+    neither a judgement nor an estimate. Its entry says so.
+    """
+    r = RULES[key]
+    return r["tier"] in ("strong", "moderate") and not r["estimate"]
+
+
+def tiers():
+    """How many of each tier, for the document and for a quick sanity read."""
+    out = {}
+    for r in RULES.values():
+        out[r["tier"]] = out.get(r["tier"], 0) + 1
+    return out
+
+
+def unsourced():
+    """Every threshold with no identifiable source behind it."""
+    return sorted(k for k, r in RULES.items()
+                  if r["source"].lower().startswith("no identifiable source"))

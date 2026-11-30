@@ -187,7 +187,16 @@ MIN_TOP_REPS_65 = 6
 
 
 def rep_range_problems(week, age):
-    """From 65, no exercise may be prescribed in a near-maximal rep range.
+    """From 65, a near-maximal rep range is reported.
+
+    This raised a refusal until the thresholds in this engine were sourced. The
+    NSCA position statement on resistance training for older adults recommends
+    6 to 12 repetitions for strength and endorses progressing healthy older
+    adults to 70 to 85 per cent of one-repetition maximum -- a range whose
+    bottom is exactly six rather than above it. So the rule was stricter than
+    the guideline it appeared to come from, and it is now a flag: a
+    conservative default for an unsupervised novice, which is what it always
+    was.
 
     Absolute load cannot be checked: the engine never learns a working weight,
     and asking at intake is a guess from someone who has never lifted. The rep
@@ -202,10 +211,16 @@ def rep_range_problems(week, age):
         for e in exs:
             top = _top_rep(e.get("reps", ""))
             if top is not None and top < MIN_TOP_REPS_65:
-                out.append(("refusal", f"{day}, {e['name']}: {e['reps']} is a "
-                                       f"near-maximal range. From 65 the top of "
-                                       f"the range must be at least "
-                                       f"{MIN_TOP_REPS_65} reps."))
+                out.append(("flag", f"{day}, {e['name']}: {e['reps']} is a "
+                                    f"near-maximal range. This engine asks for "
+                                    f"a top of at least {MIN_TOP_REPS_65} reps "
+                                    f"from 65. That is a conservative default "
+                                    f"with no source behind it, and the NSCA "
+                                    f"position statement on older adults "
+                                    f"recommends 6 to 12 reps for strength and "
+                                    f"permits 70 to 85 per cent of one-rep "
+                                    f"maximum, so it is reported and not "
+                                    f"enforced."))
     return out
 
 

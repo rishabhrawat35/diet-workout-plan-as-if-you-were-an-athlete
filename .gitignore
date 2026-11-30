@@ -4,6 +4,7 @@ __pycache__/
 # Anything personal. The engine is generic; a filled-in profile is not.
 profiles/private-*.json
 plans/private-*.json
+checkins/private-*.json
 My-Plan.md
 My-Plan.pdf
 my-plan.md

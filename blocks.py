@@ -62,9 +62,16 @@ def build(p, weeks=24):
 # not back. Every kind `build()` can emit must have an entry here, and a test
 # fails the build if one does not.
 #
-# These are instructions to the reader, not constraints the audit can check: the
-# plan holds one training week, and that week is the full-volume one. The
-# document says so rather than implying the reduced weeks were audited too.
+# These are instructions to the reader. They used to be the ONLY thing that
+# varied between blocks, because the plan held one training week and that week
+# was the full-volume one -- so week 1 and week 24 printed identically and the
+# document said so rather than implying the reduced weeks had been audited too.
+#
+# A plan may now carry `week_overrides`, keyed by the kinds below, holding a
+# different training week per block. Those weeks go through the same checks as
+# the full-volume one. A kind with no override still runs the full-volume week
+# with the instruction here applied on top, which is the old behaviour and
+# remains the default.
 BLOCK_INSTRUCTION = {
     "reintroduction":
         "Do every exercise listed, at the sets listed, but stop each set with "

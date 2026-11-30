@@ -303,10 +303,90 @@ class GoalsOnlyTighten(unittest.TestCase):
         seen = set()
         for overrides in self.CASES.values():
             seen |= {k for k, _ in self._violations(overrides, [])}
-        for needed in ("safety", "floor", "energy", "distribution"):
+        # `energy` was in this list and is no longer reachable from a profile
+        # override. The only checks that still raise it are arithmetic
+        # contradictions -- macros that do not sum to the calorie total, and
+        # printed rows that do not add to the stated meal total -- and those
+        # are properties of the food data, not of the profile or the goals. No
+        # goal can create one and no goal can remove one, so asserting a
+        # baseline raises it would be a check that cannot fire, which is the
+        # defect class this repository has recorded six times.
+        #
+        # `flag` has replaced it, and it matters more than `energy` ever did:
+        # it is where the energy-availability floor, the loss-rate cap, the fat
+        # floor and the session-length bound now live, all four of them
+        # reachable from a profile and all four of them things a goal must not
+        # be able to talk the engine out of.
+        for needed in ("safety", "floor", "flag", "distribution"):
             self.assertIn(needed, seen,
                           f"no baseline case raises '{needed}', so a goal that "
                           f"removed one would not be noticed")
+
+
+class WeekOverrides(unittest.TestCase):
+    """A block that states its own training week is audited like any other.
+
+    The point of the extraction: an override that escaped the checks would be a
+    prescription nobody audited, reaching a reader with the authority of one
+    that was.
+    """
+
+    def setUp(self):
+        import audit
+        self.audit = audit
+        self.p = audit.load(os.path.join(HERE, "profiles/example-a.json"))
+        self.plan = audit.load(os.path.join(HERE, "plans/example-a.json"))
+        self.foods = audit.load_foods(
+            os.path.join(HERE, "data/foods-india-egg-dairy.json"),
+            os.path.join(HERE, "data/ingredients.json"))[0]
+        self.lib = {k: v for k, v in audit.load(
+            os.path.join(HERE, "data/exercises-home-gym.json")).items()
+            if not k.startswith("_")}
+
+    def run_with(self, overrides):
+        plan = dict(self.plan, week_overrides=overrides)
+        v, _ = self.audit.run(self.p, plan, self.foods, self.lib)
+        return v
+
+    def test_a_plan_with_no_overrides_is_unchanged(self):
+        base, _ = self.audit.run(self.p, self.plan, self.foods, self.lib)
+        self.assertEqual(self.run_with({}), base)
+        self.assertEqual(self.run_with(None), base)
+
+    def test_an_exercise_the_library_does_not_know_is_caught_in_an_override(self):
+        v = self.run_with({"deload": {"D1": [
+            dict(name="zercher good morning", muscle="back", sets=3, reps="8-10")]}})
+        msg = " ".join(m for k, m in v if k == "refusal")
+        self.assertIn("zercher good morning", msg)
+        self.assertIn("deload week", msg, "the override is not identified")
+
+    def test_volume_past_the_ceiling_is_caught_in_an_override(self):
+        v = self.run_with({"deload": {"D1": [
+            dict(name="standing calf raise", muscle="calves", sets=40, reps="8-12")]}})
+        msg = " ".join(m for k, m in v if k == "floor")
+        self.assertIn("deload week", msg)
+        self.assertIn("ceiling", msg)
+
+    def test_a_block_kind_the_calendar_does_not_have_is_refused(self):
+        v = self.run_with({"peaking": {"D1": [
+            dict(name="leg press", muscle="quads", sets=3, reps="8-10")]}})
+        msg = " ".join(m for k, m in v if k == "refusal")
+        self.assertIn("peaking", msg)
+        self.assertIn("reintroduction", msg, "the legal kinds are not listed")
+
+    def test_a_legal_override_raises_nothing_of_its_own(self):
+        base, _ = self.audit.run(self.p, self.plan, self.foods, self.lib)
+        v = self.run_with({"deload": self.plan["week"]})
+        extra = [m for k, m in v if "deload week" in m]
+        self.assertEqual(extra, [], f"a copy of the audited week complained: {extra}")
+
+    def test_the_override_does_not_change_the_reported_weekly_sets(self):
+        """The summary numbers describe the full-volume week. An override is a
+        different week, not extra volume in this one."""
+        _, base = self.audit.run(self.p, self.plan, self.foods, self.lib)
+        plan = dict(self.plan, week_overrides={"deload": self.plan["week"]})
+        _, s = self.audit.run(self.p, plan, self.foods, self.lib)
+        self.assertEqual(s["sets"], base["sets"])
 
 
 class Myths(unittest.TestCase):

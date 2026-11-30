@@ -51,7 +51,11 @@ NOT_DECISIONS = {"missing_context", "require_context",
                  # A component of energy_availability and lowest_intake_kcal,
                  # extracted so the two price training identically. It picks
                  # no number of its own.
-                 "training_cost_kcal"}
+                 "training_cost_kcal",
+                 # The error bar on fat_free_mass_kg, which is narrated. It
+                 # restates that estimate at both ends and picks no number of
+                 # its own.
+                 "fat_free_mass_band"}
 
 NARRATED = {
     "bmr", "activity_factor", "tdee", "cooking_fat_g",

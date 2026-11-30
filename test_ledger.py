@@ -55,7 +55,8 @@ class Coverage(unittest.TestCase):
                           "check_goals", "check_enums", "check_activities",
                           "activity_conflicts",
                           "required_for", "size_goals",
-                          "strength_goals", "training_cost_kcal"})
+                          "strength_goals", "training_cost_kcal",
+                          "fat_free_mass_band"})
 
 
 class Entries(unittest.TestCase):
@@ -177,12 +178,24 @@ class TheStatedFloorIsTheEnforcedFloor(unittest.TestCase):
                          "the document's intake floor is not the enforced one")
 
     def test_the_floor_is_not_a_fraction_of_maintenance(self):
-        """Guards against the old rule coming back by coincidence."""
+        """Guards against the old rule coming back by coincidence.
+
+        This asserted the floor was GREATER than 75 per cent of maintenance,
+        which held only while resistance training was priced at 5 METs. That
+        was the compendium value for squats and deadlifts rather than for the
+        mixed sessions this engine prescribes, and correcting it to 3.5 METs
+        net of resting metabolism moved the floor below 75 per cent for this
+        profile. The direction was never the point: what this test exists to
+        prove is that the two rules are not the same rule wearing a different
+        name, so it now asserts they differ by a margin no rounding could
+        produce, whichever way round they fall.
+        """
         import audit, physio, os
         here = os.path.dirname(os.path.abspath(__file__))
         p = audit.load(os.path.join(here, "profiles/example-a.json"))
         tdee = physio.tdee(p)
-        self.assertGreater(physio.lowest_intake_kcal(p), 0.75 * tdee,
+        floor = physio.lowest_intake_kcal(p)
+        self.assertGreater(abs(floor - 0.75 * tdee), 25,
                            "if these ever coincide this test proves nothing")
 
     def test_one_definition_of_the_training_cost(self):
