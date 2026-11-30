@@ -12,12 +12,13 @@ none, because the document prints it as though it were current.
     python3 -m unittest test_evidence -v
 """
 import re, os, unittest
-import evidence, physio, coherence, checkin, severity
+import evidence, physio, coherence, checkin, audit, severity
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODULES = (physio, coherence, checkin)
+MODULES = (physio, coherence, checkin, audit)
 TIERS = ("strong", "moderate", "weak")
-FIELDS = ("label", "tier", "source", "population", "estimate")
+FIELDS = ("label", "tier", "source", "population", "estimate",
+          "harm", "sourced")
 
 # A bare number, not part of an identifier, an attribute or a string.
 NUM = re.compile(r"(?<![\w.\"'])\d+\.?\d*(?![\w.\"'])")
@@ -118,7 +119,7 @@ class TheRegistryCannotFallBehind(unittest.TestCase):
 
     def test_every_function_that_returns_a_number_is_classified(self):
         found = set()
-        for path in ("physio.py", "coherence.py", "checkin.py"):
+        for path in ("physio.py", "coherence.py", "checkin.py", "audit.py"):
             found |= returns_a_number(path)
         missing = found - self.known()
         self.assertEqual(missing, set(),
@@ -132,7 +133,7 @@ class TheRegistryCannotFallBehind(unittest.TestCase):
 
     def test_nothing_is_sourced_that_no_longer_exists(self):
         live = numeric_constants()
-        for path in ("physio.py", "coherence.py", "checkin.py"):
+        for path in ("physio.py", "coherence.py", "checkin.py", "audit.py"):
             live |= returns_a_number(path)
         for mod in MODULES:
             live |= {n for n in vars(mod) if not n.startswith("_")}
@@ -146,67 +147,185 @@ class TheRegistryCannotFallBehind(unittest.TestCase):
 
 
 class WhatAThresholdIsAllowedToDo(unittest.TestCase):
-    """The rule that connects provenance to the gate.
+    """The rule that connects provenance to the gate, on two axes.
 
-    This is the point of the whole registry: a number with nothing behind it
-    may be printed, and may not refuse a person's plan.
+    The first version of this was evidence alone: a bound was enforced only if
+    its number was anchored and its input measured. An adversarial review built
+    a plan feeding 974 calories a day to an 81 kg man training five times a
+    week, with 8 g of fat and energy availability of 13 against a floor of 30,
+    and the engine printed PASS. Every bound that would have caught it had been
+    demoted for thin provenance.
+
+    So consequence is the second axis, and these tests pin both halves.
     """
 
-    def test_a_weak_threshold_can_never_block(self):
+    def test_a_weak_bound_blocks_only_when_being_wrong_is_harmful(self):
         for key, r in evidence.RULES.items():
-            if r["tier"] == "weak":
-                self.assertFalse(evidence.may_block(key),
-                                 f"{key} is weak and still blocks a hand-over")
+            if not evidence.bounds(key) or r["tier"] != "weak":
+                continue
+            if evidence.may_block(key):
+                self.assertEqual(r["harm"], "severe",
+                                 f"{key} is weak, harmless and still blocks")
 
-    def test_a_threshold_resting_on_an_estimate_can_never_block(self):
+    def test_a_bound_resting_on_an_estimate_blocks_only_when_harmful(self):
         for key, r in evidence.RULES.items():
-            if r["estimate"]:
-                self.assertFalse(evidence.may_block(key),
-                                 f"{key} compares against an estimate and still "
-                                 f"blocks; it cannot tell a breach from its own "
-                                 f"error bar")
+            if not evidence.bounds(key) or not r["estimate"]:
+                continue
+            if evidence.may_block(key):
+                self.assertEqual(r["harm"], "severe",
+                                 f"{key} rests on an estimate, is not severe, "
+                                 f"and still blocks")
 
-    def test_nothing_unsourced_blocks(self):
+    def test_nothing_unsourced_blocks_without_saying_it_is_a_precaution(self):
         for key in evidence.unsourced():
-            self.assertFalse(evidence.may_block(key),
-                             f"{key} has no identifiable source and still blocks")
+            if evidence.bounds(key) and evidence.may_block(key):
+                self.assertIn("precaution", evidence.role(key),
+                              f"{key} has no source, blocks, and the document "
+                              f"does not say it is a precaution")
+
+    def test_every_severe_bound_is_enforced(self):
+        """The whole point of the second axis. If a severe bound ever stops
+        blocking, something has been reasoned around."""
+        for key, r in evidence.RULES.items():
+            if evidence.bounds(key) and r["harm"] == "severe":
+                self.assertTrue(evidence.may_block(key),
+                                f"{key} is marked severe and does not block")
+
+    def test_the_four_energy_bounds_all_block(self):
+        """These are the four the review got past together. Named explicitly,
+        because the failure was that each looked defensible on its own."""
+        for key in ("EA_FLOOR", "fat_floor_g", "max_weekly_loss_kg",
+                    "protein_target_g"):
+            self.assertTrue(evidence.may_block(key), f"{key} no longer blocks")
+            self.assertIn(evidence.level_for(key), severity.BLOCKS)
+
+    def test_demotion_only_applies_to_a_severity_that_blocks(self):
+        """A bound raised at an advisory severity by design keeps it. Demoting
+        `distribution` to `flag` would relabel a check without changing
+        anything, and the document would then disagree with the audit."""
+        for key, r in evidence.RULES.items():
+            if not evidence.bounds(key):
+                continue
+            if r["raises"] not in severity.BLOCKS:
+                self.assertEqual(evidence.level_for(key), r["raises"],
+                                 f"{key} was demoted from an advisory level")
+
+    def test_level_for_returns_the_default_for_something(self):
+        """The first version of level_for had an unreachable branch: every key
+        it was called with had may_block False, so the severity it was given
+        was never used. That is this repository's signature defect -- a check
+        that cannot fire -- and it shipped in the commit that caught the
+        seventh instance."""
+        blocking = [k for k in evidence.RULES
+                    if evidence.bounds(k) and evidence.may_block(k)]
+        self.assertTrue(blocking, "level_for can only ever return flag")
+        for k in blocking:
+            self.assertEqual(evidence.level_for(k), evidence.RULES[k]["raises"])
+
+    def test_asking_an_input_what_it_raises_is_an_error(self):
+        with self.assertRaises(KeyError):
+            evidence.level_for("bmr")
 
     def test_the_demoted_level_exists_to_receive_them(self):
         self.assertIn("flag", severity.ADVISES)
         self.assertNotIn("flag", severity.BLOCKS)
 
-    def test_food_safety_is_the_documented_exception(self):
-        """It is the one threshold that is neither a judgement nor an estimate,
-        and its entry has to say so, because a reader comparing may_block
-        against what the engine does would otherwise find a contradiction."""
-        r = evidence.RULES["carried_hold_limit_h"]
-        self.assertTrue(evidence.may_block("carried_hold_limit_h"))
-        self.assertIn("refuses", r["note"])
+    def test_food_safety_qualifies_on_both_axes(self):
+        """It used to need a written exemption, because the gate was decided by
+        evidence alone and the entry had to explain why it refused anyway."""
+        for key in ("carried_hold_limit_h", "RICE_HOLD_LIMIT_H"):
+            r = evidence.RULES[key]
+            self.assertEqual(r["tier"], "strong")
+            self.assertFalse(r["estimate"])
+            self.assertEqual(r["harm"], "severe")
+            self.assertEqual(evidence.level_for(key), "safety")
+
+
+class TheProseCannotDriftFromTheCode(unittest.TestCase):
+    """The source and note fields restate about a dozen live numbers. A review
+    changed four of the constants, found the suite green, and found the document
+    still printing the old figures as current."""
+
+    def test_every_threshold_can_be_read_back_or_says_why_not(self):
+        import json
+        p = json.load(open(os.path.join(HERE, "profiles/example-a.json")))
+        for key in evidence.RULES:
+            if evidence.live_value(key, p) is None:
+                self.assertIn(key, evidence.NO_SINGLE_VALUE,
+                              f"{key}'s value cannot be read back and nothing "
+                              f"says why")
+                self.assertTrue(evidence.NO_SINGLE_VALUE[key].strip())
+
+    def test_nothing_is_excused_that_can_in_fact_be_read(self):
+        import json
+        p = json.load(open(os.path.join(HERE, "profiles/example-a.json")))
+        for key in evidence.NO_SINGLE_VALUE:
+            self.assertIn(key, evidence.RULES, f"{key} is not a threshold")
+            self.assertIsNone(evidence.live_value(key, p),
+                              f"{key} is excused and its value reads fine")
+
+    def test_the_document_prints_the_number_in_force(self):
+        """The test that catches the drift. Changing a constant without
+        changing the entry's prose is fine; the document shows both."""
+        import json, subprocess, sys, tempfile
+        out = os.path.join(tempfile.mkdtemp(), "a.md")
+        subprocess.run([sys.executable, "render.py",
+                        "--profile", "profiles/example-a.json",
+                        "--plan", "plans/example-a.json", "--out", out],
+                       cwd=HERE, check=True, capture_output=True)
+        doc = open(out, encoding="utf-8").read()
+        p = json.load(open(os.path.join(HERE, "profiles/example-a.json")))
+        for key in evidence.RULES:
+            value = evidence.live_value(key, p)
+            if value is None:
+                continue
+            self.assertIn(f"In force for you: {value}", doc,
+                          f"{key}: the document does not print its live value "
+                          f"{value!r}")
 
 
 class WhatTheSourcingFound(unittest.TestCase):
-    """Pinned so a later edit that quietly re-sources a number is visible in
-    the diff rather than only in the registry."""
+    """Pinned so a later edit that quietly re-sources a number shows up in the
+    diff rather than only in the registry."""
 
-    def test_the_four_corrections_are_recorded(self):
-        for key in ("dose_g", "healthy_bodyfat_range", "RESISTANCE_MET"):
-            self.assertIn("CORRECTED", evidence.RULES[key]["note"],
-                          f"{key} was corrected and its entry does not say so")
-        for key in ("MIN_TOP_REPS_65", "deficit_stop_waist_cm"):
-            self.assertIn("DEMOTED", evidence.RULES[key]["note"])
+    REVISED = ("RESISTANCE_MET", "dose_g", "healthy_bodyfat_range",
+               "MIN_TOP_REPS_65", "deficit_stop_waist_cm")
+
+    def test_every_revised_entry_records_its_history(self):
+        for key in self.REVISED:
+            note = evidence.RULES[key]["note"]
+            self.assertTrue(
+                any(w in note for w in ("CORRECTED", "RESTORED", "CHANGED",
+                                        "NOT A DEMOTION")),
+                f"{key} was revised and its entry does not say so")
 
     def test_the_corrections_are_actually_in_the_code(self):
-        p = dict(kg=80.0, cm=168.0, waist_cm=94.0, age=70, sex="m",
-                 days=5, minutes=60)
-        self.assertEqual(physio.dose_g(p), 32, "the 0.55 dose is back")
-        self.assertEqual(physio.healthy_bodyfat_range(dict(sex="f")), (21, 33))
+        """The companion to the one above, which only reads prose."""
+        old = dict(kg=80.0, cm=168.0, waist_cm=94.0, age=70, sex="m",
+                   days=5, minutes=60)
+        self.assertEqual(physio.dose_g(old), 44,
+                         "the older-adult dose is not 0.55 g/kg")
+        self.assertEqual(physio.dose_g(dict(old, age=30)), 32)
         self.assertEqual(physio.RESISTANCE_MET, 3.5)
+        self.assertEqual(physio.healthy_bodyfat_range(dict(sex="f", age=30)), (21, 33))
+        self.assertEqual(physio.healthy_bodyfat_range(dict(sex="f", age=72)), (24, 36),
+                         "the body-fat band still ignores age")
+        self.assertEqual(coherence.MIN_TOP_REPS_65, 6)
 
-    def test_at_least_a_third_of_the_thresholds_are_weak(self):
-        """Not an aspiration -- a tripwire. If this ever reads as mostly strong,
-        somebody has upgraded tiers without finding new sources."""
+    def test_the_rep_rule_fires_on_the_top_of_the_range_not_the_bottom(self):
+        """The demotion of this rule rested on reading the predicate backwards.
+        A range of 6 to 12 must not fire; one of 3 to 5 must."""
+        week = {"D1": [dict(name="leg press", muscle="quads", sets=3, reps="6-12")]}
+        self.assertEqual(coherence.rep_range_problems(week, 70), [])
+        week["D1"][0]["reps"] = "3-5"
+        out = coherence.rep_range_problems(week, 70)
+        self.assertEqual([k for k, _ in out], ["refusal"])
+
+    def test_at_least_a_quarter_of_the_thresholds_are_weak(self):
+        """A tripwire against upgrading tiers without finding sources. Loose
+        enough that genuinely sourcing things does not fail the build."""
         weak = sum(1 for r in evidence.RULES.values() if r["tier"] == "weak")
-        self.assertGreaterEqual(weak, len(evidence.RULES) // 3)
+        self.assertGreaterEqual(weak, len(evidence.RULES) // 4)
 
 
 class AnInputIsNotABound(unittest.TestCase):
@@ -224,9 +343,11 @@ class AnInputIsNotABound(unittest.TestCase):
             self.assertIn("not a bound", evidence.role(key))
 
     def test_every_bound_says_whether_it_is_enforced(self):
+        allowed = ("enforced", "reported, not enforced",
+                   "enforced as a precaution, not because the number is firm")
         for key in evidence.RULES:
             if evidence.bounds(key):
-                self.assertIn(evidence.role(key), ("enforced", "reported, not enforced"))
+                self.assertIn(evidence.role(key), allowed)
 
     def test_the_audit_never_asks_whether_an_input_blocks(self):
         """level_for() is called with a threshold key. Calling it with an input

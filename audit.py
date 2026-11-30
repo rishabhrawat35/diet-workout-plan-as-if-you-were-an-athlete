@@ -23,15 +23,15 @@ from severity import PRECEDENCE
 FREQ_EXEMPT = {"biceps", "triceps", "core", "delts"}
 
 
-def level_for(key, default="floor"):
-    """The severity a breach of `key` may raise.
+# Rounding allowances, not bounds. Named so they are visible and so
+# test_evidence can insist they are classified; they exist because rounding a
+# row then summing is not the same as summing then rounding.
+PRINTED_KCAL_SLACK = 1.5
+PRINTED_PROTEIN_SLACK_G = 0.25
+MACRO_SUM_SLACK_KCAL = 25
+SESSION_GRACE_MIN = 5
 
-    Read from evidence.py rather than named at the call site, so a threshold
-    whose provenance turns out to be thin stops blocking a hand-over without
-    anyone having to remember to come back and edit this file too. Forgetting
-    exactly that is this repository's most common defect.
-    """
-    return default if evidence.may_block(key) else "flag"
+level_for = evidence.level_for
 
 
 def load(path):
@@ -72,7 +72,7 @@ def printed_totals(items, foods):
     return units.printed_totals(items, foods)[:4]
 
 
-def week_problems(p, week, lib, label=""):
+def week_problems(p, week, lib, label="", full_volume=True):
     """Everything checkable about one training week.
 
     Returns (violations, weekly sets per muscle, weekly frequency per muscle).
@@ -106,18 +106,32 @@ def week_problems(p, week, lib, label=""):
     goals = physio.size_goals(p)
     for m in sorted(sets, key=lambda x: -sets[x]):
         pri = m in goals
+        # The exemption's own rationale is that indirect volume from the
+        # compound lifts makes a weekly MINIMUM meaningless for these muscles.
+        # It was applied to the ceiling as well, and 40 direct sets of delts is
+        # not an indirect-volume artefact: an adversarial review built exactly
+        # that plan -- delts 40, core 36, triceps 30 against a ceiling of 22 --
+        # and the engine passed it. The ceiling now applies to everything.
+        if sets[m] > hi:
+            v.append((level_for("volume_bounds"),
+                      f"{where}{m} at {sets[m]:.1f} sets is past the {hi} set "
+                      f"ceiling for this training age."))
         if m in FREQ_EXEMPT and not pri:
             continue
-        if freq[m] < 2 and pri:
-            v.append(("floor", f"{where}{m} is a priority trained {freq[m]}x/week."))
-        if sets[m] > hi:
-            v.append(("floor", f"{where}{m} at {sets[m]:.1f} sets is past the "
-                               f"{hi} set ceiling for this training age."))
-    for pr in goals:
-        if sets.get(pr, 0) < pmin:
-            v.append(("floor", f"{where}{pr} is a priority with "
-                               f"{sets.get(pr, 0):.1f} sets/week, under the "
-                               f"{pmin} floor."))
+        if freq[m] < 2 and pri and full_volume:
+            v.append((level_for("volume_bounds"),
+                      f"{where}{m} is a priority trained {freq[m]}x/week."))
+    # A weekly minimum is a property of the full-volume week. An override is
+    # one week of a reduced block -- a deload week is defined as half the sets,
+    # so holding it to the priority minimum refused the single case the feature
+    # was built for.
+    if full_volume:
+        for pr in goals:
+            if sets.get(pr, 0) < pmin:
+                v.append((level_for("priority_min_sets"),
+                          f"{where}{pr} is a priority with "
+                          f"{sets.get(pr, 0):.1f} sets/week, under the "
+                          f"{pmin} floor."))
 
     banned = physio.banned_movements(p)
     for day, exs in week.items():
@@ -131,8 +145,8 @@ def week_problems(p, week, lib, label=""):
         n = sum(e["sets"] for e in exs)
         pr = sum(e["sets"] for e in exs if e.get("pair"))
         mins = physio.session_minutes(p, n, pr)
-        if mins > p["minutes"] + 5:
-            v.append((level_for("SEC_PER_SET", "energy"),
+        if mins > p["minutes"] + SESSION_GRACE_MIN:
+            v.append((level_for("SEC_PER_SET"),
                       f"{where}{day} needs ~{mins:.0f} min against a "
                       f"{p['minutes']} min budget ({n} sets at "
                       f"{physio.sec_per_set(p)} s, a figure with no source "
@@ -150,6 +164,31 @@ def run(p, plan, foods, lib, acts=None, history=()):
     coherence.check_roles(foods)
     coherence.check_composition(foods)
     physio.check_goals(p)
+    # check_goals validates `want` and never validated `of`. So a reader who
+    # wrote "arms" or "abs" got a violation about a muscle that does not exist,
+    # and -- worse, once the volume exemption started keying on goals -- the
+    # muscles they meant stayed exempt.
+    #
+    # The two goal kinds name different things, which the first version of this
+    # check got wrong and a shipped example immediately caught: a `size` goal
+    # names a muscle, a `strength` goal names a lift. Validating a lift against
+    # the muscle list refused example-d for wanting a bigger leg press.
+    muscles = {e["muscle"] for exs in plan["week"].values() for e in exs}
+    muscles |= {s for exs in plan["week"].values() for e in exs
+                for s in e.get("also", [])}
+    lifts = {e["name"] for exs in plan["week"].values() for e in exs}
+    for g in p.get("goals", []):
+        of, want = g.get("of"), g.get("want")
+        if not of:
+            continue
+        if want == "size" and of not in muscles:
+            v.append(("refusal", f"The goal asks for size in '{of}', which no "
+                                 f"exercise in this plan trains. The plan's "
+                                 f"muscles are: {', '.join(sorted(muscles))}."))
+        elif want == "strength" and of not in lifts:
+            v.append(("refusal", f"The goal asks for strength in '{of}', which "
+                                 f"this plan does not contain. The plan's "
+                                 f"exercises are: {', '.join(sorted(lifts))}."))
     physio.check_enums(p)
     if acts:
         physio.check_activities(p, acts)
@@ -178,7 +217,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
                                  f"kinds are: "
                                  f"{', '.join(sorted(blocks.BLOCK_INSTRUCTION))}."))
             continue
-        ov, _, _ = week_problems(p, week, lib, label=f"{kind} week")
+        ov, _, _ = week_problems(p, week, lib, label=f"{kind} week",
+                                 full_volume=False)
         v += ov
 
     # The volume checks read plan["week"]; the calorie arithmetic reads
@@ -224,7 +264,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
             tags = foods[name]["tags"]
             if "perishable" not in tags:
                 continue
-            cap = limit if chilled or "cooked_rice" not in tags else min(limit, 4)
+            cap = (limit if chilled or "cooked_rice" not in tags
+                   else min(limit, physio.RICE_HOLD_LIMIT_H))
             if p["hold_hours"] > cap:
                 v.append(("safety", f"{label}, {slot}: {name} held "
                                     f"{p['hold_hours']} h, safe limit {cap} h "
@@ -251,7 +292,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
             tot = [x + y for x, y in zip(tot, t)]
             # what a reader adding the printed column would get for this meal
             pk, pp, pfat, pc = printed_totals(it, foods)
-            if abs(pk - t[0]) > 1.5 or abs(pp - t[1]) > 0.25:
+            if (abs(pk - t[0]) > PRINTED_KCAL_SLACK
+                    or abs(pp - t[1]) > PRINTED_PROTEIN_SLACK_G):
                 v.append(("energy", f"{label}, {slot}: the printed rows add to "
                                     f"{pk} kcal / {pp:g} g protein but the meal "
                                     f"total says {t[0]:.0f} / {t[1]:.1f}."))
@@ -269,7 +311,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
         kcal, prot, fat, carb, fib = tot
         per = protein_per_sitting[label]
         if prot < pf:
-            v.append(("floor", f"{label}: protein {prot:.0f} g under the {pf} g floor."))
+            v.append((level_for("protein_target_g"),
+                      f"{label}: protein {prot:.0f} g under the {pf} g floor."))
         if fat < physio.fat_floor_g(p):
             v.append((level_for("fat_floor_g"), f"{label}: fat {fat:.0f} g under the "
                                f"{physio.fat_floor_g(p)} g floor. That floor is "
@@ -277,14 +320,16 @@ def run(p, plan, foods, lib, acts=None, history=()):
                                f"source; published guidance is a share of "
                                f"energy, not grams per kilogram."))
         if fib < physio.fibre_target_g(kcal) - physio.FIBRE_TOLERANCE_G:
-            v.append(("floor", f"{label}: fibre {fib:.0f} g under the "
-                               f"{physio.fibre_target_g(kcal)} g target."))
-        if abs(prot * 4 + fat * 9 + carb * 4 - kcal) > 25:
+            v.append((level_for("fibre_target_g"),
+                      f"{label}: fibre {fib:.0f} g under the "
+                      f"{physio.fibre_target_g(kcal)} g target."))
+        if abs(prot * 4 + fat * 9 + carb * 4 - kcal) > MACRO_SUM_SLACK_KCAL:
             v.append(("energy", f"{label}: macros do not sum to the calorie total."))
         ok, reached, need, d = physio.distribution_ok(per, p)
         if not ok:
-            v.append(("distribution", f"{label}: only {reached} sittings reach the "
-                                      f"{d} g dose, need {need}."))
+            v.append((level_for("distribution_ok"),
+                      f"{label}: only {reached} sittings reach the {d} g dose, "
+                      f"need {need}."))
 
     # loss rate is judged on the weekly average, because the activity factor
     # already averages the training days in
@@ -295,7 +340,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
     if acts and any(g["want"] == "endurance" for g in p.get("goals", [])):
         mins = physio.aerobic_minutes(p, acts)
         if mins < physio.AEROBIC_FLOOR_MIN:
-            v.append(("floor", f"An endurance goal with {mins} aerobic minutes "
+            v.append((level_for("AEROBIC_FLOOR_MIN"),
+                      f"An endurance goal with {mins} aerobic minutes "
                                f"a week, under the {physio.AEROBIC_FLOOR_MIN} "
                                f"minute public-health minimum."))
     if any(g["want"] == "fat_loss" for g in p.get("goals", [])) and weekly >= t_:
@@ -307,18 +353,22 @@ def run(p, plan, foods, lib, acts=None, history=()):
     # bar rather than at the point estimate alone.
     #
     # A leaner estimate means more fat-free mass to divide by, so the harsh end
-    # of the verdict comes from the HIGH end of the mass band. Three outcomes:
-    # clear at both ends and nothing is said; broken at both ends and the
-    # breach survives the estimate; straddling, and the engine has not found
-    # anything -- it has found that it cannot tell.
+    # of the verdict comes from the HIGH end of the mass band. The bound is
+    # judged at that end, because the precautionary end of a safety band is the
+    # harsh end. An earlier version blocked only when BOTH ends breached and
+    # flagged a straddle, which used the error bar to excuse the bound rather
+    # than to widen it: a woman whose point estimate was under the floor got an
+    # advisory where she had previously been refused.
     #
-    # Whether a robust breach blocks depends on who is reading. The floor was
-    # measured on 29 sedentary, regularly menstruating women over five days,
-    # against luteinising hormone pulsatility. For a woman that is the
-    # population it came from, and it blocks. For a man no equivalent threshold
-    # has ever been established, so it is reported and not enforced. That
-    # distinction lives in evidence.py under EA_FLOOR, and it is the reason the
-    # population field is recorded at all.
+    # It also used to block for a woman and only report for a man, on the
+    # grounds that the floor was established in women. That distinction is
+    # gone. The population is worth telling the reader about -- 29 sedentary,
+    # regularly menstruating women, five-day exposures, luteinising hormone
+    # pulsatility as the outcome -- but "no equivalent threshold has been
+    # established in men" is a reason to say so in the document, not a reason
+    # to let a man eat 974 calories a day. It was also wrong on its own terms:
+    # it counted a 72-year-old postmenopausal woman as inside a population
+    # defined by regular menstruation.
     ea, ffm = physio.energy_availability(p, weekly)
     cost = physio.training_cost_kcal(p)
     ffm_lo, ffm_hi = physio.fat_free_mass_band(p)
@@ -326,29 +376,18 @@ def run(p, plan, foods, lib, acts=None, history=()):
     best = round((weekly - cost) / ffm_lo, 1)
     floor = physio.EA_FLOOR
     if worst < floor:
-        in_population = p.get("sex") == "f"
-        err = physio.RFM_PRECISION_POINTS["f" if in_population else "m"]
-        if best < floor:
-            v.append(("floor" if in_population else level_for("EA_FLOOR"),
-                      f"Energy availability is under the {floor} floor at both "
-                      f"ends of the estimate: {worst} at {ffm_hi} kg of "
-                      f"fat-free mass and {best} at {ffm_lo} kg (point "
-                      f"estimate {ea} at {ffm} kg). Raise calories or train "
-                      f"less."
-                      + ("" if in_population else
-                         " Reported rather than enforced: this floor was "
-                         "measured in sedentary women and no equivalent has "
-                         "been established in men.")))
-        else:
-            v.append(("flag",
-                      f"Energy availability {worst} to {best} kcal per kg of "
-                      f"fat-free mass a day straddles the {floor} floor: under "
-                      f"it if fat-free mass is {ffm_hi} kg, over it if "
-                      f"{ffm_lo} kg. The estimate carries {err} percentage "
-                      f"points of error, which is wider than the question. A "
-                      f"body-composition measurement would settle it; this "
-                      f"engine cannot."))
-    wk = (t_ - weekly) * 7 / 7700
+        both = best < floor
+        settled = ("at both ends of the estimate" if both else
+                   "at the leaner end of the estimate and over it at the fatter")
+        v.append((level_for("EA_FLOOR"),
+                  f"Energy availability is under the {floor} floor {settled}: "
+                  f"{worst} at {ffm_hi} kg of fat-free mass and {best} at "
+                  f"{ffm_lo} kg (point estimate {ea} at {ffm} kg). Raise "
+                  f"calories or train less."
+                  + ("" if both else
+                     " A body-composition measurement would settle which end "
+                     "applies; this engine cannot, so it reads the leaner end.")))
+    wk = (t_ - weekly) * 7 / physio.ENERGY_PER_KG_KCAL
     if wk > physio.max_weekly_loss_kg(p):
         v.append((level_for("max_weekly_loss_kg"),
                   f"Losing {wk:.2f} kg/week on the weekly average exceeds the "
@@ -367,7 +406,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
                                f"the {pf} g floor. It is the day someone falls back "
                                f"on, so it is the last one that should miss."))
         pk, pp, _, _ = printed_totals(fl, foods)
-        if abs(pk - ft[0]) > 1.5 or abs(pp - ft[1]) > 0.25:
+        if (abs(pk - ft[0]) > PRINTED_KCAL_SLACK
+                or abs(pp - ft[1]) > PRINTED_PROTEIN_SLACK_G):
             v.append(("energy", f"The floor day's printed items add to {pk} kcal / "
                                 f"{pp:g} g protein, not the {ft[0]:.0f} / {ft[1]:.1f} "
                                 f"the document states."))

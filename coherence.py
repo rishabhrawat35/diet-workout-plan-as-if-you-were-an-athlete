@@ -13,6 +13,7 @@ categories and equipment. This file knows the shapes only.
 """
 
 import re
+import evidence
 import units
 
 # ============================================================ MEALS
@@ -187,16 +188,16 @@ MIN_TOP_REPS_65 = 6
 
 
 def rep_range_problems(week, age):
-    """From 65, a near-maximal rep range is reported.
+    """From 65, no exercise may be prescribed in a near-maximal rep range.
 
-    This raised a refusal until the thresholds in this engine were sourced. The
-    NSCA position statement on resistance training for older adults recommends
-    6 to 12 repetitions for strength and endorses progressing healthy older
-    adults to 70 to 85 per cent of one-repetition maximum -- a range whose
-    bottom is exactly six rather than above it. So the rule was stricter than
-    the guideline it appeared to come from, and it is now a flag: a
-    conservative default for an unsupervised novice, which is what it always
-    was.
+    This was briefly demoted to a flag, on the reading that the NSCA position
+    statement's strength range for older adults starts at exactly six reps, so
+    asking for at least six was stricter than the guideline. That reading
+    confused the two ends of the range. `_top_rep` returns the LARGEST number
+    in the rep string, so "6-12" gives twelve and never fires, and the rule
+    only ever fired on a prescription sitting entirely at or below five -- below
+    the guideline, not above it. It was aligned with the NSCA statement the
+    whole time. Restored to a refusal.
 
     Absolute load cannot be checked: the engine never learns a working weight,
     and asking at intake is a guess from someone who has never lifted. The rep
@@ -211,16 +212,16 @@ def rep_range_problems(week, age):
         for e in exs:
             top = _top_rep(e.get("reps", ""))
             if top is not None and top < MIN_TOP_REPS_65:
-                out.append(("flag", f"{day}, {e['name']}: {e['reps']} is a "
-                                    f"near-maximal range. This engine asks for "
-                                    f"a top of at least {MIN_TOP_REPS_65} reps "
-                                    f"from 65. That is a conservative default "
-                                    f"with no source behind it, and the NSCA "
-                                    f"position statement on older adults "
-                                    f"recommends 6 to 12 reps for strength and "
-                                    f"permits 70 to 85 per cent of one-rep "
-                                    f"maximum, so it is reported and not "
-                                    f"enforced."))
+                out.append((evidence.level_for("MIN_TOP_REPS_65"),
+                            f"{day}, {e['name']}: {e['reps']} is a "
+                            f"near-maximal range. From 65 the top of the "
+                            f"range must be at least {MIN_TOP_REPS_65} reps. "
+                            f"The number has no source behind it and is "
+                            f"enforced as a precaution: a range topping out "
+                            f"below six sits below the NSCA position "
+                            f"statement's own strength range for older "
+                            f"adults, and injuries in older lifters associate "
+                            f"with repeated heavy loaded work."))
     return out
 
 

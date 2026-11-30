@@ -36,11 +36,34 @@ citations, each noted on the entry concerned.
     label       what a reader should see. Not derivable from the key: an
                 earlier version of this engine printed "epa_dha:" straight into
                 a document, and the key names are for the code.
+    harm        `severe` when being wrong costs someone their health and
+                cannot be undone by editing the plan next week; `ordinary`
+                otherwise. See `may_block` for why this field exists -- the
+                short version is that an engine gated on evidence alone passed
+                a 974-calorie plan for an 81 kg man.
+    raises      the severity a breach is raised at, for bounds. Read by the
+                audit AND by the document, so the two cannot disagree.
+    sourced     False when there is no identifiable source. An explicit field,
+                because deriving it from the wording of `source` made a
+                published count depend on prose.
     note        only where something important would otherwise be lost.
 
-The value itself is deliberately NOT a field here. It lives in physio.py and
-coherence.py, which stay the single source of truth; render.py prints the live
-value beside the provenance. A copy here would drift.
+## The value
+
+Not a field here. It lives in physio.py, coherence.py and checkin.py, which stay
+the single source of truth, and `live_value` below reads it back so render.py
+can print the number in force beside its provenance.
+
+That matters more than it sounds. The source and note fields restate about a
+dozen live numbers in prose -- 0.6 g/kg, eight minutes, 0.65, six reps, 150
+minutes -- and an adversarial review changed four of the live constants, found
+the whole suite still green, and found the document still printing the old
+figures as though they were current. The entry for the gym MET value was the
+worst of it: a reader saw "Code 02052 ... is 5.0 METs" as the first line of a
+threshold whose value is 3.5, with the correction buried two lines down.
+
+`test_evidence` now compares each printed value against the module it came
+from, so prose that drifts from the code fails the build.
 """
 
 RULES = {
@@ -48,6 +71,8 @@ RULES = {
     # ---------------------------------------------------------------- energy
 
     "bmr": dict(
+        sourced=True,
+        harm="ordinary",
         label="Resting metabolic rate",
         tier="strong",
         source="Mifflin et al. 1990, Am J Clin Nutr 51:241. Predictive equation "
@@ -61,6 +86,8 @@ RULES = {
     ),
 
     "activity_factor": dict(
+        sourced=False,
+        harm="ordinary",
         label="Activity multiplier on resting rate",
         tier="weak",
         source="No identifiable source. The job and step terms are this "
@@ -78,6 +105,8 @@ RULES = {
     ),
 
     "RESISTANCE_MET": dict(
+        sourced=True,
+        harm="ordinary",
         label="Energy cost of a gym session",
         tier="moderate",
         source="Compendium of Physical Activities, conditioning category. Code "
@@ -88,15 +117,26 @@ RULES = {
                    "coverage is thin and several entries are estimated rather "
                    "than measured.",
         estimate=True,
-        note="CORRECTED. 5.0 METs is the code for squats and deadlifts "
-             "specifically. The code that matches a mixed session of 8 to 15 "
-             "repetitions, 02054, is 3.5 METs. Pricing general resistance work "
-             "at 5.0 overstated it by about 40 per cent, and because this "
-             "figure is subtracted when energy availability is worked out, "
-             "overstating it made the plan look harsher than it was.",
+        note="CORRECTED, AND THE REASON GIVEN FOR HALF OF IT WAS WRONG. 5.0 "
+             "METs is the code for squats and deadlifts specifically; the code "
+             "matching a mixed session of 8 to 15 repetitions, 02054, is 3.5. "
+             "That part stands, and overstating it by 40 per cent made every "
+             "plan look harsher on energy than it was. The second half of the "
+             "change subtracted a resting term, and the commit justified that "
+             "as removing a double count, on the grounds that the other "
+             "activity pricing already subtracts one. That is not the reason: "
+             "the gym cost never enters maintenance at all, so nothing was "
+             "being counted twice. The real justification is the definition of "
+             "energy availability, which is intake minus the cost of exercise "
+             "ABOVE rest, divided by fat-free mass. Right answer, wrong "
+             "argument, and the wrong argument would have licensed subtracting "
+             "a resting term somewhere it is not double counted.",
     ),
 
     "EA_FLOOR": dict(
+        sourced=True,
+        harm="severe",
+        raises="floor",
         label="Energy availability floor",
         tier="moderate",
         source="Loucks & Thuma 2003, J Clin Endocrinol Metab 88:297. Adopted as "
@@ -117,7 +157,26 @@ RULES = {
              "the lower rating is recorded here.",
     ),
 
+    "WAIST_HEIGHT_BANDS": dict(
+        sourced=True,
+        harm="ordinary",
+        label="Waist-to-height boundaries for raised and high risk",
+        tier="strong",
+        source="NICE guideline NG246: under 0.5 healthy, 0.5 to 0.59 increased "
+               "health risk, 0.6 and above high risk.",
+        population="Adults of both sexes and all ethnicities with a body mass "
+                   "index under 35, explicitly including people with high "
+                   "muscle mass, and children from age 5.",
+        estimate=False,
+        note="Named as a constant so the registry can read the two boundaries "
+             "back and the prose that restates them cannot drift. NICE does "
+             "not recommend the ratio at a body mass index of 35 or above, "
+             "which is the one limit worth carrying forward.",
+    ),
+
     "RFM_PRECISION_POINTS": dict(
+        sourced=True,
+        harm="ordinary",
         label="Error bar on that fat-free mass estimate",
         tier="strong",
         source="Woolcott & Bergman 2018, validation set: interquartile "
@@ -133,6 +192,8 @@ RULES = {
     ),
 
     "fat_free_mass_kg": dict(
+        sourced=True,
+        harm="ordinary",
         label="Fat-free mass, estimated from waist and height",
         tier="strong",
         source="Woolcott & Bergman 2018, Scientific Reports 8:10980. Relative "
@@ -153,6 +214,9 @@ RULES = {
     # ---------------------------------------------------------------- macros
 
     "protein_target_g": dict(
+        sourced=True,
+        harm="severe",
+        raises="floor",
         label="Protein floor and target per kg of bodyweight",
         tier="moderate",
         source="Maintenance figure from Morton et al. 2018, Br J Sports Med "
@@ -175,6 +239,9 @@ RULES = {
     ),
 
     "dose_g": dict(
+        sourced=True,
+        harm="ordinary",
+        raises="distribution",
         label="Protein in one sitting before the response saturates",
         tier="moderate",
         source="Schoenfeld & Aragon 2018, J Int Soc Sports Nutr 15:10, which "
@@ -185,17 +252,25 @@ RULES = {
                    "protein, typically 8 to 30 per study. Moore compared men of "
                    "about 71 years with men of about 22.",
         estimate=False,
-        note="CORRECTED. The older-adult dose was 0.55 g/kg here and no source "
-             "says that. Moore's measured plateau in older men is 0.40 plus or "
-             "minus 0.19 g/kg of BODYWEIGHT, which is 0.60 g/kg of LEAN mass -- "
-             "both sourcing passes independently concluded 0.55 arrived through "
-             "a bodyweight-for-lean-mass unit mix-up. Now 0.40 for everyone, "
-             "which is also what Schoenfeld and Aragon recommend. 0.4 is itself "
-             "a practical target carrying a two-standard-deviation safety margin "
-             "over a measured 0.25, not a measured ceiling.",
+        note="CHANGED AND CHANGED BACK. Both sourcing passes read the "
+             "older-adult 0.55 g/kg as a bodyweight-for-lean-mass mix-up, "
+             "because Moore's plateau in older men is 0.40 g/kg of bodyweight "
+             "and 0.60 g/kg of lean mass. It was set to 0.40 for everyone on "
+             "that reading, and an adversarial review showed the reading does "
+             "not hold up: 0.4 for a young adult is a measured 0.24 to 0.25 "
+             "plus about two standard deviations of margin, so applying 0.40 "
+             "to an older adult hands them their population's CENTRAL estimate "
+             "with no margin at all, while the younger reader keeps the margin. "
+             "Moore's older figure is 0.40 plus or minus 0.19, and 0.55 is "
+             "about mean plus 0.8 standard deviations -- the same kind of "
+             "allowance, not a unit error. It is 0.55 from 60 again, and the "
+             "margin is now stated rather than inferred.",
     ),
 
     "distribution_ok": dict(
+        sourced=True,
+        harm="ordinary",
+        raises="distribution",
         label="How many sittings must reach that dose",
         tier="moderate",
         source="Mamerow et al. 2014, J Nutr 144:876, and Areta et al. 2013, "
@@ -214,6 +289,9 @@ RULES = {
     ),
 
     "fat_floor_g": dict(
+        sourced=False,
+        harm="severe",
+        raises="floor",
         label="Dietary fat floor per kg of bodyweight",
         tier="weak",
         source="No identifiable source for 0.6 g/kg. Published guidance is "
@@ -233,6 +311,9 @@ RULES = {
     ),
 
     "fibre_target_g": dict(
+        sourced=True,
+        harm="ordinary",
+        raises="floor",
         label="Fibre target per 1,000 calories",
         tier="strong",
         source="Institute of Medicine 2002, Dietary Reference Intakes for "
@@ -252,6 +333,8 @@ RULES = {
     ),
 
     "FIBRE_TOLERANCE_G": dict(
+        sourced=False,
+        harm="ordinary",
         label="Rounding allowance on the fibre target",
         tier="weak",
         source="No identifiable source. This engine's own rounding allowance.",
@@ -263,6 +346,8 @@ RULES = {
     ),
 
     "fluid_ml": dict(
+        sourced=False,
+        harm="severe",
         label="Daily fluid, and the additions for heat and training",
         tier="weak",
         source="No identifiable source for 33 ml/kg; it is the midpoint of a 30 "
@@ -285,6 +370,8 @@ RULES = {
     ),
 
     "COOKING_FAT_G": dict(
+        sourced=False,
+        harm="ordinary",
         label="Added cooking fat landing in one serving",
         tier="weak",
         source="No identifiable source. No dietary survey, food composition "
@@ -306,6 +393,9 @@ RULES = {
     # ---------------------------------------------------------------- rates and recovery
 
     "max_weekly_loss_kg": dict(
+        sourced=True,
+        harm="severe",
+        raises="floor",
         label="Fastest weight loss allowed per week",
         tier="moderate",
         source="Garthe et al. 2011, Int J Sport Nutr Exerc Metab 21:97, which "
@@ -326,6 +416,8 @@ RULES = {
     ),
 
     "deload_every_weeks": dict(
+        sourced=True,
+        harm="ordinary",
         label="How often an easy training week falls",
         tier="weak",
         source="Bell et al., A Practical Approach to Deloading, Strength and "
@@ -347,6 +439,8 @@ RULES = {
     ),
 
     "diet_break_due_weeks": dict(
+        sourced=True,
+        harm="ordinary",
         label="How often a diet break falls",
         tier="weak",
         source="The concept is supported by Byrne et al. 2018, Int J Obes 42:129 "
@@ -367,6 +461,8 @@ RULES = {
     ),
 
     "caffeine_cutoff_h_before_bed": dict(
+        sourced=True,
+        harm="ordinary",
         label="Caffeine cutoff before bed",
         tier="moderate",
         source="Gardiner et al. 2023, Sleep Medicine Reviews 69:101764. The "
@@ -387,6 +483,9 @@ RULES = {
     # ---------------------------------------------------------------- volume and sessions
 
     "volume_bounds": dict(
+        sourced=True,
+        harm="severe",
+        raises="floor",
         label="Weekly sets per muscle, lower bound and ceiling",
         tier="moderate",
         source="Lower end from Schoenfeld, Ogborn & Krieger 2017, J Sports Sci "
@@ -413,6 +512,9 @@ RULES = {
     ),
 
     "priority_min_sets": dict(
+        sourced=False,
+        harm="ordinary",
+        raises="floor",
         label="Extra weekly sets for a muscle named as a goal",
         tier="weak",
         source="No identifiable source. It is the lower volume bound plus two.",
@@ -423,6 +525,9 @@ RULES = {
     ),
 
     "SEC_PER_SET": dict(
+        sourced=False,
+        harm="ordinary",
+        raises="energy",
         label="Seconds a working set takes, including rest",
         tier="weak",
         source="No identifiable source for any of the three values. "
@@ -438,6 +543,8 @@ RULES = {
     ),
 
     "WARMUP_SEC": dict(
+        sourced=False,
+        harm="ordinary",
         label="Warm-up time built into every session",
         tier="weak",
         source="No identifiable source for eight minutes.",
@@ -446,6 +553,8 @@ RULES = {
     ),
 
     "PAIRED_FACTOR": dict(
+        sourced=True,
+        harm="ordinary",
         label="Time saved by alternating two exercises",
         tier="moderate",
         source="Weakley et al. 2024, systematic review and meta-analysis of "
@@ -464,6 +573,9 @@ RULES = {
     ),
 
     "MIN_TOP_REPS_65": dict(
+        sourced=False,
+        harm="severe",
+        raises="refusal",
         label="Lowest top-of-range reps allowed from age 65",
         tier="weak",
         source="No identifiable source for the six-rep floor or the age-65 "
@@ -478,19 +590,26 @@ RULES = {
                    "baseline. Heavy-loading trials have been run safely in this "
                    "group.",
         estimate=False,
-        note="DEMOTED. This raised a refusal. The NSCA statement's own strength "
-             "range starts at exactly six repetitions rather than above it, so "
-             "the rule as written is stricter than the guideline it appears to "
-             "derive from. Fragala does note that injuries in older lifters "
-             "associate with repeated heavy loaded exercise alongside poor "
-             "technique, so the direction has support and it stays as a flag -- "
-             "a conservative default for an unsupervised novice, which is what "
-             "it always was.",
+        note="DEMOTED, THEN RESTORED, because the demotion rested on a "
+             "misreading of the rule's own code. It was demoted on the grounds "
+             "that the NSCA strength range starts at exactly six repetitions, "
+             "so a rule asking for at least six was stricter than its own "
+             "guideline. That would be true if the rule tested the BOTTOM of "
+             "the prescribed range. It tests the top: a range of 6 to 12 gives "
+             "a top of 12 and never fires, and the rule only ever fired on a "
+             "prescription sitting entirely at or below five reps, which is "
+             "below the guideline rather than above it. So it was aligned with "
+             "the NSCA statement all along. It refuses again. An adversarial "
+             "review found this by reading the predicate, and found that the "
+             "demotion had let a 72-year-old first-timer with knee "
+             "osteoarthritis ship with 3-5 rep leg press.",
     ),
 
     # ---------------------------------------------------------------- body composition
 
     "waist_height_flag": dict(
+        sourced=True,
+        harm="ordinary",
         label="Waist as a share of height",
         tier="strong",
         source="NICE guideline NG246, overweight and obesity management: 0.4 to "
@@ -509,6 +628,8 @@ RULES = {
     ),
 
     "deficit_stop_waist_cm": dict(
+        sourced=True,
+        harm="ordinary",
         label="Waist at which this engine stops asking for a deficit",
         tier="weak",
         source="The 0.5 ratio itself is NICE NG246, as above. There is no source "
@@ -518,13 +639,22 @@ RULES = {
                    "edge of increased cardiometabolic risk, not a point at "
                    "which anyone stopped dieting.",
         estimate=False,
-        note="DEMOTED. A risk screening threshold has been repurposed as a "
-             "stopping rule, which is not what it measures. Reaching 0.5 means "
-             "leaving the increased-risk band, not that further fat loss is "
-             "unwise. It now flags.",
+        note="NOT A DEMOTION, AND THE ENTRY USED TO CLAIM ONE. A risk "
+             "screening threshold has been repurposed as a point at which to "
+             "stop asking for a deficit, which is not what it measures: "
+             "reaching 0.5 means leaving the increased-risk band, not that "
+             "further fat loss is unwise. But no check has ever raised it, at "
+             "this commit or any earlier one -- it is printed in the document "
+             "and in the ledger and nothing else. An adversarial review caught "
+             "this entry, the commit message and DEFECTS.md all claiming it had "
+             "been demoted to a flag, which would require it to have been "
+             "raising something. The repurposing is real and is a document "
+             "problem, not a gate problem.",
     ),
 
     "healthy_bodyfat_range": dict(
+        sourced=True,
+        harm="ordinary",
         label="Healthy body-fat range",
         tier="moderate",
         source="Gallagher et al. 2000, Am J Clin Nutr 72:694, which derives "
@@ -534,19 +664,23 @@ RULES = {
                    "European-American and Asian, with body fat by multi-"
                    "compartment or DXA reference methods.",
         estimate=True,
-        note="CORRECTED. The women's band was 18 to 30 per cent. Gallagher's "
-             "measured healthy range for women aged 20 to 39 is 21.0 to 32.9, so "
-             "the lower bound sat about three points below the measured floor "
-             "and the upper bound truncated it. Both sourcing passes flagged the "
-             "women's range independently. Now 21 to 33 for women; the men's 10 "
-             "to 20 is close to the source's 8.0 to 19.9 and is unchanged. The "
-             "range is compared against a body-fat figure this engine estimates, "
-             "so it flags either way.",
+        note="CORRECTED TWICE. The women's band was 18 to 30 against a source "
+             "measuring 21.0 to 32.9 for women aged 20 to 39, so the floor sat "
+             "three points low and the ceiling truncated. The first fix set 21 "
+             "to 33 for all ages, which an adversarial review pointed out is "
+             "still wrong in a second way: the source reports bands BY AGE, and "
+             "the engine was printing the 20-to-39 band to a 72-year-old under "
+             "the words 'healthy body fat for you'. It now reads age as well as "
+             "sex. The range is compared against a body-fat figure this engine "
+             "estimates, so it is reported either way.",
     ),
 
     # ---------------------------------------------------------------- activity and safety
 
     "AEROBIC_FLOOR_MIN": dict(
+        sourced=True,
+        harm="ordinary",
+        raises="floor",
         label="Weekly aerobic minutes for an endurance goal",
         tier="strong",
         source="World Health Organization 2020 guidelines on physical activity "
@@ -565,6 +699,9 @@ RULES = {
     ),
 
     "life_stage_stop": dict(
+        sourced=True,
+        harm="severe",
+        raises="refusal",
         label="Ages and life stages that stop the plan entirely",
         tier="moderate",
         source="Under 18: ACSM and NSCA youth resistance training guidance, "
@@ -589,7 +726,68 @@ RULES = {
              "though the number is conventional.",
     ),
 
+    "RICE_HOLD_LIMIT_H": dict(
+        sourced=True,
+        harm="severe",
+        raises="safety",
+        label="Hours cooked rice may be held, whatever the temperature",
+        tier="strong",
+        source="FDA Food Code and national equivalents treat cooked rice as a "
+               "special case: Bacillus cereus survives cooking as a spore, "
+               "germinates as the rice cools, and its emetic toxin is heat "
+               "stable, so reheating does not make it safe.",
+        population="Not a population threshold. Microbial growth and toxin "
+                   "formation measured in food.",
+        estimate=False,
+        note="This was an unnamed 4 inside the audit, applied on top of the "
+             "general hold limit, and the registry recorded only the general "
+             "one while calling it the single threshold that is neither a "
+             "judgement nor an estimate. There were two.",
+    ),
+
+    "ENERGY_PER_KG_KCAL": dict(
+        sourced=True,
+        harm="ordinary",
+        label="Calories in a kilogram of bodyweight",
+        tier="moderate",
+        source="Wishnofsky 1958, which derived 7,700 kcal per kg (3,500 per "
+               "pound) from the energy density of adipose tissue.",
+        population="Derived arithmetically from tissue composition rather than "
+                   "measured in a cohort. It assumes the weight lost is "
+                   "entirely fat, which is why it is widely criticised for "
+                   "over-predicting loss over long horizons.",
+        estimate=True,
+        note="The loss-rate cap is only ever as good as this number. It is in "
+             "the registry because it turns a calorie deficit into the "
+             "kilograms-per-week figure that cap is compared against, and it "
+             "was an unnamed 7700 in the audit until an adversarial review "
+             "pointed out that the audit's own constants were outside the "
+             "scan that is supposed to stop this registry falling behind.",
+    ),
+
+    "BODYFAT_BANDS": dict(
+        sourced=True,
+        harm="ordinary",
+        label="Healthy body-fat bands by sex and age",
+        tier="moderate",
+        source="Gallagher et al. 2000, Am J Clin Nutr 72:694, which derives "
+               "healthy bands by anchoring body fat to the body mass index "
+               "range 18.5 to 25 and reports them separately for each sex and "
+               "for the age bands 20 to 39, 40 to 59 and 60 to 79.",
+        population="Pooled multi-ethnic adult samples with body fat by "
+                   "multi-compartment or DXA reference methods.",
+        estimate=True,
+        note="Replaces a single pair of numbers per sex. Body fat rises with "
+             "age at a constant body mass index, which is why the source "
+             "reports bands by age, and reading only sex printed the "
+             "twenty-to-thirty-nine figures to a 72-year-old under the words "
+             "'healthy body fat for you'.",
+    ),
+
     "carried_hold_limit_h": dict(
+        sourced=True,
+        harm="severe",
+        raises="safety",
         label="Hours a carried meal may be held",
         tier="strong",
         source="Time-and-temperature control for safety, as set out in the FDA "
@@ -600,16 +798,19 @@ RULES = {
                    "for the organisms of concern, measured in food rather than "
                    "in people.",
         estimate=False,
-        note="This is the one threshold in the engine that is neither a "
-             "judgement nor an estimate, and the only reason food safety "
-             "outranks every other bound. It is the one exemption from the "
-             "rule that a bound is enforced only when it is anchored and "
-             "measured: this one refuses outright.",
+        note="The one threshold in the engine that is neither a judgement nor "
+             "an estimate, and the reason food safety outranks every other "
+             "bound. It needed a written exemption while the gate was decided "
+             "by evidence alone; now that consequence is the second axis it "
+             "simply qualifies on both, which is as it should be.",
     ),
 
     # ---------------------------------------------------------------- coherence
 
     "ADHERENCE_FLOOR": dict(
+        sourced=False,
+        harm="ordinary",
+        raises="flag",
         label="Share of planned sessions below which nothing is concluded",
         tier="weak",
         source="No identifiable source. This engine's own judgement about when "
@@ -623,6 +824,8 @@ RULES = {
     ),
 
     "TRAILING_WEEKS": dict(
+        sourced=False,
+        harm="ordinary",
         label="How many check-ins the history reads back",
         tier="weak",
         source="No identifiable source. Three weeks is how far back this engine "
@@ -634,6 +837,8 @@ RULES = {
     ),
 
     "PROTEIN_G_THRESHOLD": dict(
+        sourced=False,
+        harm="ordinary",
         label="Protein a food must carry to count as a source",
         tier="weak",
         source="No identifiable source. This engine's own cut for deciding "
@@ -644,6 +849,9 @@ RULES = {
     ),
 
     "SWAP_TOLERANCE": dict(
+        sourced=False,
+        harm="ordinary",
+        raises="coherence",
         label="How far a swap may move a meal's calories or protein",
         tier="weak",
         source="No identifiable source. This engine's own allowance for how far "
@@ -686,7 +894,14 @@ NOT_A_THRESHOLD = {
     "training_cost_kcal": "applies RESISTANCE_MET; the 3.5 and 200 are the "
                           "definition of a MET in kcal, not a judgement",
     "energy_availability": "divides intake less training cost by fat-free "
-                           "mass; the threshold it is read against is EA_FLOOR",
+                           "mass; the bound it is read against is the "
+                           "availability floor",
+    "lowest_intake_kcal": "the availability floor restated as calories a day, "
+                          "so the document can name a number; it is that "
+                          "bound in different units and sets none of its own",
+    "hormone_factors": "describes what the plan does to the reader's "
+                       "endocrine system; the numbers in it are the bounds "
+                       "already recorded here",
     "in_deficit": "compares the weekly average against maintenance; the 7 is "
                   "days in a week",
     "sec_per_set": "reads SEC_PER_SET; the 200 is that table's default",
@@ -698,6 +913,20 @@ NOT_A_THRESHOLD = {
     # checkin.py reports what happened. It sets no bound except
     # ADHERENCE_FLOOR, which is recorded above.
     "trailing": "slices the last few rows; the number is how many rows",
+
+    # audit.py's own rounding allowances. They exist because rounding each row
+    # and then summing is not the same as summing and then rounding, and a
+    # difference of a calorie or two is arithmetic, not a finding.
+    "PRINTED_KCAL_SLACK": "how far a printed column may differ from the total "
+                          "it sums to before it is a contradiction",
+    "PRINTED_PROTEIN_SLACK_G": "the same allowance for protein",
+    "MACRO_SUM_SLACK_KCAL": "how far the four-nine-four identity may be out "
+                            "before the macros are said not to sum",
+    "SESSION_GRACE_MIN": "how far a session may run over its budget before it "
+                         "is reported; the budget itself is the bound",
+    "level_for": "reads this registry; sets nothing",
+    "printed_totals": "sums the rounded rows so the printed column adds up as "
+                      "printed; the rounding is arithmetic, not a bound",
     "adherence": "divides sessions done by sessions planned",
     "rate_kg_per_week": "divides a weight change by the number of weeks; the "
                         "3 is decimal places",
@@ -723,10 +952,15 @@ NOT_A_THRESHOLD = {
 NOT_A_BOUND = {
     "bmr", "activity_factor", "RESISTANCE_MET", "fat_free_mass_kg",
     "RFM_PRECISION_POINTS", "COOKING_FAT_G", "FIBRE_TOLERANCE_G",
+    "WARMUP_SEC", "PAIRED_FACTOR",
     "PROTEIN_G_THRESHOLD", "TRAILING_WEEKS", "fluid_ml",
     "deload_every_weeks", "diet_break_due_weeks",
     "caffeine_cutoff_h_before_bed", "waist_height_flag",
     "deficit_stop_waist_cm", "healthy_bodyfat_range",
+    # Added after an adversarial review: each of these is printed and read, and
+    # no check raises any of them. "It flags now" was written about one of them
+    # in three places, which would have required it to be raising something.
+    "WAIST_HEIGHT_BANDS", "BODYFAT_BANDS", "ENERGY_PER_KG_KCAL",
 }
 
 
@@ -743,19 +977,74 @@ def role(key):
 
 
 def may_block(key):
-    """Whether breaching this threshold may block a hand-over, or may only flag.
+    """Whether breaching this bound may block a hand-over, or may only flag.
 
-    A threshold blocks when the number is anchored in something AND the quantity
-    it is compared against is measured rather than estimated. Everything else
-    flags, for two different reasons that happen to have the same remedy: a weak
-    number has nothing behind it to enforce, and a sound number applied to an
-    estimated input cannot tell a real breach from its own error bar.
+    Two axes, and the second one is here because the first on its own produced
+    a demonstrably unsafe engine.
 
-    carried_hold_limit_h is exempt and refuses, because microbial growth is
-    neither a judgement nor an estimate. Its entry says so.
+    **Evidence** decides whether a bound is enforced on its merits: the number
+    has to be anchored in something, and the quantity it is compared against
+    has to be measured rather than estimated. A sound number applied to an
+    estimate cannot tell a breach from its own error bar, and a weak number has
+    nothing behind it to enforce.
+
+    **Consequence** decides whether it is enforced anyway. The first version of
+    this rule was evidence alone, and an adversarial review of it built a plan
+    feeding 974 calories a day to an 81 kg man training five times a week -- 8
+    g of fat, energy availability of 13 against a floor of 30, losing twice the
+    weekly cap -- which the engine passed at exit 0 and called PASS. Every
+    bound that would have caught it had been demoted for thin provenance: the
+    fat floor has no identifiable source, the loss cap is a midpoint, the
+    availability floor rests on an estimated fat-free mass.
+
+    The error was treating "we are not certain of this number" as "we may not
+    act on it". Those are different claims. Where being wrong costs someone
+    their health and cannot be undone by editing the plan next week, a weak
+    number still licenses precaution -- and the honest thing is to enforce it
+    AND say in the document that it is enforced as a precaution rather than
+    because anybody measured it. `role` prints exactly that.
+
+    So: a bound marked severe is enforced whatever its provenance. Everything
+    else is enforced only when the evidence supports it.
     """
     r = RULES[key]
+    if not bounds(key):
+        return False
+    if r["harm"] == "severe":
+        return True
     return r["tier"] in ("strong", "moderate") and not r["estimate"]
+
+
+def level_for(key):
+    """The severity a breach of this bound raises, or `flag` if it may not block.
+
+    `raises` is recorded per bound rather than named at the call site, so the
+    gate and the document read one source. Before it existed, audit.py named
+    its own severities and the document reconstructed what it thought they
+    were, and the two disagreed for four bounds -- the provenance section told
+    a female reader the availability floor was "reported, not enforced" while
+    the audit hardcoded a blocking severity for her.
+    """
+    import severity
+    if not bounds(key):
+        raise KeyError(f"{key!r} is an input, not a bound; it raises nothing.")
+    raises = RULES[key]["raises"]
+    if may_block(key) or raises not in severity.BLOCKS:
+        return raises
+    return "flag"
+
+
+def role(key):
+    """What this threshold does, in words a reader can act on."""
+    import severity
+    if not bounds(key):
+        return "an input this engine computes with, not a bound"
+    if level_for(key) not in severity.BLOCKS:
+        return "reported, not enforced"
+    r = RULES[key]
+    if r["harm"] == "severe" and not (r["sourced"] and not r["estimate"]):
+        return "enforced as a precaution, not because the number is firm"
+    return "enforced"
 
 
 def tiers():
@@ -767,6 +1056,123 @@ def tiers():
 
 
 def unsourced():
-    """Every threshold with no identifiable source behind it."""
-    return sorted(k for k, r in RULES.items()
-                  if r["source"].lower().startswith("no identifiable source"))
+    """Every threshold with no identifiable source behind it.
+
+    Reads the `sourced` field. It used to test whether `source` began with the
+    words "no identifiable source", which made a published count and the scope
+    of a safety test both depend on the wording of the prose they were
+    checking. This repository has that exact lesson written down about a
+    supplements check: a check that depends on the wording of the thing it is
+    checking is not a check. Rewording one entry moved the count from 13 to 12
+    with nothing failing.
+    """
+    return sorted(k for k, r in RULES.items() if not r["sourced"])
+
+
+def precautionary():
+    """Bounds enforced despite thin evidence, because being wrong is harmful."""
+    return sorted(k for k in RULES
+                  if bounds(k) and may_block(k)
+                  and not (RULES[k]["sourced"] and not RULES[k]["estimate"]))
+
+# ==================================================== the number in force
+
+# How to read each threshold's live value back out of the code.
+#
+# "const" is a module-level constant; "rule" is a function taking only a
+# profile. Anything needing more arguments than a profile is listed in
+# NO_SINGLE_VALUE below with the reason, because a threshold that depends on
+# the day's calories has no single value to print.
+#
+# This exists because the source and note fields restate about a dozen live
+# numbers in prose, and an adversarial review changed four of the constants,
+# found the whole suite green, and found the document still printing the old
+# figures as current. Reading the value back is the only way prose and code can
+# be compared.
+VALUE_OF = {
+    "EA_FLOOR": ("physio", "EA_FLOOR", "const"),
+    "RESISTANCE_MET": ("physio", "RESISTANCE_MET", "const"),
+    "RFM_PRECISION_POINTS": (None, "_rfm_precision", "derived"),
+    "FIBRE_TOLERANCE_G": ("physio", "FIBRE_TOLERANCE_G", "const"),
+    # These three hold a table keyed by a raw field value. Printing the table
+    # put "typical_home" in front of a reader, which is the defect this
+    # repository has recorded about "epa_dha:" and then again about six code
+    # identifiers in this very section. Print the entry in force instead.
+    "COOKING_FAT_G": ("physio", "cooking_fat_g", "rule"),
+    "SEC_PER_SET": ("physio", "sec_per_set", "rule"),
+    "WARMUP_SEC": ("physio", "WARMUP_SEC", "const"),
+    "PAIRED_FACTOR": ("physio", "PAIRED_FACTOR", "const"),
+    "AEROBIC_FLOOR_MIN": ("physio", "AEROBIC_FLOOR_MIN", "const"),
+    "ENERGY_PER_KG_KCAL": ("physio", "ENERGY_PER_KG_KCAL", "const"),
+    "RICE_HOLD_LIMIT_H": ("physio", "RICE_HOLD_LIMIT_H", "const"),
+    "MIN_TOP_REPS_65": ("coherence", "MIN_TOP_REPS_65", "const"),
+    "PROTEIN_G_THRESHOLD": ("coherence", "PROTEIN_G_THRESHOLD", "const"),
+    "SWAP_TOLERANCE": ("coherence", "SWAP_TOLERANCE", "const"),
+    "WAIST_HEIGHT_BANDS": ("physio", "WAIST_HEIGHT_BANDS", "const"),
+    "ADHERENCE_FLOOR": ("checkin", "ADHERENCE_FLOOR", "const"),
+    "TRAILING_WEEKS": ("checkin", "TRAILING_WEEKS", "const"),
+    "bmr": ("physio", "bmr", "rule"),
+    "activity_factor": ("physio", "activity_factor", "rule"),
+    "fat_floor_g": ("physio", "fat_floor_g", "rule"),
+    "dose_g": ("physio", "dose_g", "rule"),
+    "fluid_ml": ("physio", "fluid_ml", "rule"),
+    "max_weekly_loss_kg": ("physio", "max_weekly_loss_kg", "rule"),
+    "deload_every_weeks": ("physio", "deload_every_weeks", "rule"),
+    "diet_break_due_weeks": ("physio", "diet_break_due_weeks", "rule"),
+    "caffeine_cutoff_h_before_bed": ("physio", "caffeine_cutoff_h_before_bed", "rule"),
+    "volume_bounds": ("physio", "volume_bounds", "rule"),
+    "priority_min_sets": ("physio", "priority_min_sets", "rule"),
+    "deficit_stop_waist_cm": ("physio", "deficit_stop_waist_cm", "rule"),
+    "healthy_bodyfat_range": ("physio", "healthy_bodyfat_range", "rule"),
+    "fat_free_mass_kg": ("physio", "fat_free_mass_kg", "rule"),
+    "carried_hold_limit_h": ("physio", "carried_hold_limit_h", "rule"),
+}
+
+NO_SINGLE_VALUE = {
+    "protein_target_g": "two numbers, and both move with whether the week "
+                        "feeds below maintenance",
+    "fibre_target_g": "scales with the day's calories",
+    "distribution_ok": "a count of sittings that depends on how many the "
+                       "reader eats",
+    "life_stage_stop": "four separate boundaries, not one number",
+    "BODYFAT_BANDS": "nine bands; the reader's own is printed against the "
+                     "healthy-range entry instead",
+    "waist_height_flag": "returns this reader's ratio; the boundaries it is "
+                         "read against are printed against the waist bands "
+                         "entry instead",
+}
+
+
+def _fmt(v):
+    if isinstance(v, dict):
+        return ", ".join(f"{k} {_fmt(x)}" for k, x in v.items())
+    if isinstance(v, (list, tuple)):
+        return " to ".join(_fmt(x) for x in v)
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
+def _rfm_precision(p):
+    """This reader's own error bar, not the table it comes from."""
+    import physio
+    return physio.RFM_PRECISION_POINTS["f" if p.get("sex") == "f" else "m"]
+
+
+_DERIVED = {"_rfm_precision": _rfm_precision}
+
+
+def live_value(key, p=None):
+    """The number in force, as a string, or None when there is no single one."""
+    spec = VALUE_OF.get(key)
+    if not spec:
+        return None
+    if spec[2] == "derived":
+        return None if p is None else _fmt(_DERIVED[spec[1]](p))
+    import importlib
+    obj = getattr(importlib.import_module(spec[0]), spec[1])
+    if spec[2] == "const":
+        return _fmt(obj)
+    if p is None:
+        return None
+    return _fmt(obj(p))

@@ -9,12 +9,24 @@ Build the plan, then let the engine try to break it.
 
 The engine does arithmetic, catches contradictions, and refuses on a short list
 of things that are not judgements. Everything that *is* a judgement is yours.
-That division is deliberate: a number with nothing behind it may be printed and
-may not refuse someone's plan, so the audit now tells you which of its own
-bounds it is prepared to enforce and which it is only reporting. `evidence.py`
-records where every threshold came from and what population it was measured on,
-and a bound whose number is a rule of thumb, or whose input this engine
-estimates rather than measures, can only ever raise a flag.
+`evidence.py` records where every threshold came from, what population it was
+measured on, and what being wrong about it would cost. Two axes, and both are
+needed:
+
+- **Evidence** decides whether a bound is enforced on its merits. The number has
+  to be anchored in something, and the quantity it is compared against has to be
+  measured rather than estimated.
+- **Consequence** decides whether it is enforced anyway. Where being wrong costs
+  someone their health and cannot be undone by editing the plan next week, a
+  thin number still licenses precaution — and the document says so, rather than
+  implying somebody measured it.
+
+The first version of this rule was evidence alone. An adversarial review of it
+built a plan feeding 974 calories a day to an 81 kg man training five times a
+week, with 8 g of fat and energy availability of 13 against a floor of 30, which
+the engine passed at exit 0 and printed PASS for. Every bound that would have
+caught it had been demoted for thin provenance, and each demotion looked
+defensible on its own. `DEFECTS.md` has the full account.
 
 Read the flags. Do not hand over anything with a line the audit says is
 blocking.
@@ -140,14 +152,19 @@ Exit code 2 is under 18, pregnant, under 12 weeks postpartum, or 65 and over
 without medical clearance. It is checked before any violation is collected,
 because it is not a plan with a problem in it.
 
-A FLAG line is the engine saying it cannot decide. The commonest is the energy
-availability floor, which rests on a fat-free mass estimated from a waist
-measurement and carries four to five percentage points of error — wide enough
-that the resulting intake floor moves by a couple of hundred calories across
-it. The audit prints the verdict at both ends of that band. If both ends breach,
-the breach survives the estimate and you should treat it as real. If they
-straddle, the honest answer to the reader is that a body-composition
-measurement would settle it and this engine cannot.
+A FLAG line is the engine saying it cannot decide, or that the bound is too
+thin to enforce and the breach is not dangerous. The commonest are a session over its
+time budget, built from per-set times with no source behind them, and a
+check-in history too thin to conclude anything from.
+
+The energy availability floor is the one to read most carefully even though it
+blocks. It rests on a fat-free mass estimated from a waist measurement, which
+carries four to five percentage points of error, so the intake floor it implies
+moves by a couple of hundred calories across that band. The audit prints the
+verdict at both ends and judges it at the leaner end, because the precautionary
+end of a safety band is the harsh end. When only that end breaches, say so to
+the reader and tell them a body-composition measurement would settle which end
+applies.
 
 ## Step 5 — render and hand over
 
@@ -210,10 +227,21 @@ which before changing the programme.
   the build otherwise. Write "no identifiable source" when that is the truth —
   thirteen of the current thirty-four say exactly that, and saying it is what
   keeps them from being enforced as though they were measured.
-- **Weak numbers report, they do not refuse.** Do not reach for a `floor`
-  severity at a call site. Ask `audit.level_for` for the level and let the
-  registry decide, so that re-sourcing a number downgrades the gate without
-  anyone having to remember to edit the audit too.
+- **Never name a severity at a call site.** Ask `evidence.level_for` for it.
+  The severity a bound raises is recorded in its entry, so the gate and the
+  document read one source — they disagreed for four bounds when the audit
+  named its own, including one where the provenance section told a female
+  reader a floor was "reported, not enforced" while the audit blocked her.
+- **Mark a bound `severe` when being wrong is not recoverable.** Under-eating,
+  food held too long, loading an injured spine, near-maximal work for an older
+  novice. A severe bound is enforced whatever its provenance, and `role` prints
+  that it is a precaution. Everything else is enforced only when the evidence
+  supports it.
+- **A number must be readable back out of the code.** Add a `VALUE_OF` entry so
+  the document prints the figure in force beside the prose about it, or list the
+  threshold in `NO_SINGLE_VALUE` with the reason. Four constants were changed
+  during a review, the whole suite stayed green, and the document went on
+  printing the superseded figures as current.
 
 ## When someone asks about a claim
 

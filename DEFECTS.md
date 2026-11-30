@@ -570,3 +570,189 @@ second week to a function that handled one would have been to copy it, and that
 is how an engine ends up with two slightly different ideas of what a legal
 training week is. A block kind the calendar does not have is refused, with the
 legal kinds listed.
+
+## The sourcing commit was reviewed adversarially, and it was wrong six ways
+
+Two independent reviews were run over the commit above, one looking for safety
+regressions and one for this repository's own defect classes. Both returned "not
+ready". They were right, and what they found matters more than what the commit
+fixed, because four of the six are things the commit itself asserted.
+
+### The gate rule was incomplete, and the engine it produced passed a starvation plan
+
+The rule was: a bound is enforced only when its number is anchored and the
+quantity it is compared against is measured. Applied to every threshold at once,
+it demoted the fat floor (no identifiable source), the loss-rate cap (a midpoint
+of a recommended range), the energy-availability floor (rests on an estimated
+fat-free mass) and the session-length bound (per-set times with no source).
+
+Each demotion was defensible on its own. Together they left protein and fibre as
+the only calorie-sensitive bounds that could still block, and both are
+satisfiable at near-starvation intake. The review built a plan — from foods
+already in the shipped food file, with no profile edits — feeding **974 calories
+a day to an 81 kg man training five times a week**: 8 g of fat, energy
+availability of 13 against a floor of 30, losing 1.25 kg a week against a cap of
+0.61. The engine printed `PASS -- nothing blocking` and exited 0. The old engine
+exited 1 on three separate floors.
+
+The error was treating "we are not certain of this number" as "we may not act on
+it". They are different claims. A second axis now records what being wrong
+costs: a bound marked `severe` is enforced whatever its provenance, and `role`
+prints "enforced as a precaution, not because the number is firm" so the
+document says which kind of enforcement a reader is getting. Four bounds are
+enforced that way.
+
+### The error bar was used to excuse a bound rather than to widen it
+
+The availability verdict blocked only when both ends of the fat-free-mass band
+breached the floor, and flagged a straddle. Since the harsh end of the band is
+the leaner estimate, that meant a reader whose point estimate was already under
+the floor received an advisory. The precautionary end of a safety band is the
+harsh end; it is now judged there.
+
+The same check blocked for a woman and only reported for a man, on the grounds
+that the threshold was established in women. That was wrong twice. "No
+equivalent has been established in men" is a reason to tell the reader so, not a
+reason to let a man eat 974 calories a day — and the test was `sex == "f"`,
+which counted a 72-year-old postmenopausal woman as inside a population defined
+by regular menstruation. The distinction is gone. The population is still
+printed, because it is worth knowing.
+
+### The 65-and-over rep rule was demoted on a misreading of its own code
+
+The entry said the rule was stricter than the NSCA position statement, whose
+strength range for older adults starts at exactly six repetitions. That would be
+true if the rule tested the bottom of the prescribed range. It tests the top:
+`_top_rep` returns the largest number in the rep string, so "6-12" yields twelve
+and never fires, and the rule only ever fired on a prescription sitting entirely
+at or below five reps — below the guideline, not above it. It was aligned with
+the NSCA statement the whole time.
+
+The demotion had let a 72-year-old first-timer ship with 3-5 rep leg press in a
+58-minute session against a stated 45-minute budget. Restored to a refusal.
+
+### The per-sitting dose was "corrected" on reasoning that does not hold
+
+Both sourcing passes read the older-adult 0.55 g/kg as a bodyweight-for-lean-mass
+mix-up, because Moore's plateau in older men is 0.40 g/kg of bodyweight and 0.60
+g/kg of lean mass. It was set to 0.40 for everyone.
+
+The review did the arithmetic the commit did not. For a young adult, 0.4 is a
+measured breakpoint of about 0.24 to 0.25 plus roughly two standard deviations
+of margin. Setting an older adult to 0.40 hands them their own population's
+**central estimate with no margin at all**, while the younger reader keeps the
+margin. Moore's older figure is 0.40 ± 0.19, so 0.55 is about mean plus 0.8
+standard deviations — the same kind of allowance, not a unit error. Restored,
+with the margin stated rather than inferred.
+
+The commit had also written the opposite principle into `protein_target_g`
+twenty lines away: that removing an unsourced age step would lower a protective
+floor on the strength of the step size being unsourced, "which is the wrong
+trade". That principle was applied where it raised a bound and ignored four
+times where it would have kept one.
+
+### Two claims in the commit message and in this file were simply false
+
+**"The sixth check that could not fire."** The commit said `FREQ_EXEMPT` excused
+arms from the twice-a-week floor, the set ceiling *and the priority minimum*,
+and that a size goal on triceps was "enforced by no check at any point". The
+review ran the old commit with a triceps size goal and got
+`floor  triceps is a priority with 5.5 sets/week, under the 12 floor` — the
+priority-minimum loop was never gated by the exemption, at any commit. What the
+change actually did was lift the exemption for the frequency floor and the set
+ceiling, which is worth doing and is not a check that could not fire. Inflating
+that count in the one file kept to track it is the worst place to be loose.
+
+**"`deficit_stop_waist_cm` ... It flags now."** It was never raised, at this
+commit or any earlier one. It is printed in the document and in the ledger and
+nothing else, so there was nothing to demote. The repurposing of a
+cardiometabolic risk threshold into a point at which to stop dieting is real,
+and it is a document problem rather than a gate problem.
+
+### The reason given for netting out resting metabolism was wrong
+
+Subtracting the resting term from the gym cost is correct — the definition of
+energy availability is intake minus the cost of exercise *above* rest, divided
+by fat-free mass. The commit justified it as removing a double count, because
+the other activity pricing already subtracts one. The gym cost never enters
+maintenance at all, so nothing was being counted twice. Right answer, wrong
+argument, and the wrong argument would have licensed subtracting a resting term
+somewhere it genuinely is not double counted.
+
+### The eighth check that could not fire shipped in the commit that caught the seventh
+
+`level_for(key, default)` returned `default` when the registry said the bound
+could block, and `flag` otherwise. It was called with four keys, and all four
+had been demoted, so the `default` branch — including the `energy` severity
+passed at the session-length site — was unreachable. The test asserting the gate
+was wired checked only that *something* called the function, and passed while
+the function was a constant.
+
+Every bound now reads its severity from the registry, so the branch is reachable
+for the twelve bounds that block, and `test_evidence` asserts it returns the
+registry's severity for each of them.
+
+### Nothing tested any of it
+
+Six mutations, each run against the full suite: reverting the `FREQ_EXEMPT` fix,
+deleting the entire availability verdict, removing the frequency floor, removing
+the priority minimum, removing the sex distinction the commit argued for at
+length, and disabling the 65-and-over rep rule. All 215 tests passed through
+every one of them. Two of the new tests were tautologies — they asserted
+`may_block`'s own definition back to itself and could not fail for any data —
+and one asserted the presence of the word "CORRECTED" in a prose field while the
+correction itself was reverted.
+
+`test_gate.py` is the answer: it runs `audit.py` on plans that breach each bound
+and asserts the exit code, which is the only thing a reader experiences. It
+starts with the 974-calorie plan.
+
+### The provenance section printed prose about numbers it no longer used
+
+The registry's source and note fields restate about a dozen live numbers. The
+review changed four of the constants — the superset time factor, the warm-up,
+the aerobic floor, the rep floor — found the whole suite green, and found the
+document still printing the old figures as current. The entry for the gym MET
+value was the clearest case: a reader's first line was "Code 02052 ... is 5.0
+METs" for a threshold whose value is 3.5, with the correction two lines below.
+
+`live_value` reads each number back out of the module that owns it, the document
+prints "In force for you" beside the provenance, and a test compares the two. A
+threshold that cannot be read back has to be listed with the reason.
+
+`unsourced()` was keyed on whether the `source` field began with the words "no
+identifiable source", so rewording one entry moved a published count from 13 to
+12 with nothing failing. This repository already has that lesson written down
+about a supplements check: a check that depends on the wording of the thing it is
+checking is not a check. It is an explicit field now.
+
+### Smaller things the same reviews found
+
+- The intake floor the document names fell below the line the same document
+  calls too deep a deficit, for two profiles, once the gym cost was repriced.
+  There were two definitions of "too deep"; `hormone_factors` now compares
+  against the enforced floor, so there is one.
+- The healthy body-fat band was corrected for women and then applied at every
+  age, printing the twenty-to-thirty-nine figures to a 72-year-old under the
+  words "healthy body fat for you". The source reports bands by age.
+- The volume ceiling was still unenforceable on any exempt muscle: 40 weekly
+  sets of delts against a ceiling of 22 passed. The exemption's own rationale is
+  about indirect volume making a weekly *minimum* meaningless, and it was
+  applied to the ceiling as well.
+- `goal["of"]` was never validated, so a reader who wrote "arms" got a violation
+  about a muscle that does not exist while the muscles they meant stayed exempt.
+  It is validated now — and the first version of that validation refused a
+  shipped example for wanting a bigger leg press, because a size goal names a
+  muscle and a strength goal names a lift.
+- `week_overrides` could not express a deload week, which is the only case it
+  was built for: `BLOCK_INSTRUCTION["deload"]` says half the sets, and the
+  override was held to the full-volume week's priority minimum. The only
+  override the test suite called legal was an unreduced copy of the full week.
+- The audit's own constants — 7,700 kcal per kg, the four-hour cooked-rice cap,
+  three rounding allowances — sat outside the scan that is supposed to stop the
+  registry falling behind, because the scan covered three modules and `audit.py`
+  was not one of them.
+- The Measure table still said "Daily" twice, two sections after the document
+  told the reader one line a week was the whole record.
+- The intake floor sentence told a 72-year-old woman the floor protects
+  "androgen output".

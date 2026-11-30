@@ -50,11 +50,25 @@ class Vocabulary(unittest.TestCase):
     ENGINE = ("audit.py", "coherence.py", "blocks.py")
 
     def raised(self):
+        """Severities the engine can produce.
+
+        Two sources now. Literals at the call sites, as before -- and the
+        evidence registry, because a bound's severity moved there so the gate
+        and the document could not disagree. Scanning only the literals made
+        `flag` look unreachable the moment the last literal that raised it was
+        replaced by a registry lookup, which would have failed the build for
+        the opposite of the real reason.
+        """
+        import evidence
         out = set()
         for f in self.ENGINE:
             with open(os.path.join(HERE, f)) as fh:
                 src = fh.read()
             out |= set(re.findall(r'(?:v|out)\.append\(\(\s*"(\w+)"', src))
+        for key in evidence.RULES:
+            if evidence.bounds(key):
+                out.add(evidence.level_for(key))
+                out.add(evidence.RULES[key]["raises"])
         return out
 
     def test_every_raised_severity_is_in_precedence(self):

@@ -234,14 +234,22 @@ def fat_floor_g(p):
 def dose_g(p):
     """Protein in one sitting before the response saturates.
 
-    0.4 g/kg for everyone. It was 0.55 from age 60, and no source says that:
-    Moore 2015 measured the plateau in older men at 0.40 plus or minus 0.19
-    g/kg of BODYWEIGHT, which is 0.60 g/kg of LEAN mass, and 0.55 appears to
-    have arrived through a bodyweight-for-lean-mass mix-up between those two
-    numbers. 0.4 is also what Schoenfeld and Aragon recommend for everyone, and
-    it already carries a two-standard-deviation margin over a measured 0.25.
+    0.4 g/kg, rising to 0.55 from 60. Both carry a margin over a measured
+    central estimate, and that is the point of them.
+
+    For a young adult the measured breakpoint is about 0.24 to 0.25 g/kg and
+    0.4 is roughly two standard deviations above it. For an older adult the
+    measured breakpoint is 0.40 plus or minus 0.19, so 0.55 is about mean plus
+    0.8 standard deviations -- less margin than the younger reader gets, not
+    more.
+
+    This was briefly set to 0.40 for everyone, on the reading that 0.55 came
+    from confusing 0.40 g/kg of bodyweight with 0.60 g/kg of lean mass. That
+    reading does not survive the arithmetic: 0.40 applied to an older adult
+    hands them their own population's CENTRAL estimate with no allowance at
+    all, while the young reader keeps two standard deviations of it. Restored.
     """
-    return round(0.4 * p["kg"])
+    return round((0.55 if p["age"] >= 60 else 0.4) * p["kg"])
 
 
 def distribution_ok(per_occasion_g, p):
@@ -499,6 +507,15 @@ def fat_free_mass_band(p):
 
 EA_FLOOR = 30          # kcal per kg of fat-free mass per day
 
+# Calories in a kilogram of bodyweight, for turning a deficit into a rate of
+# loss. Used by the loss-rate cap, so the cap is only ever as good as this is.
+ENERGY_PER_KG_KCAL = 7700
+
+# Cooked rice is held to a shorter limit than other carried food whatever the
+# ambient temperature, because the organism of concern survives cooking as a
+# spore and its toxin is not destroyed by reheating.
+RICE_HOLD_LIMIT_H = 4
+
 
 def activity_kcal(p, acts):
     """Calories a day from everything that is not the gym, averaged over a week.
@@ -654,9 +671,18 @@ def hormone_factors(p, fat_g, kcal):
         out.append(("strong", f"Sleeping {p['sleep_h']} h. Short sleep is the "
                     "largest modifiable factor in this list, for recovery and "
                     "for hormonal output in both sexes."))
-    if kcal < 0.75 * t:
-        out.append(("strong", f"Eating {kcal:.0f} kcal against {t:.0f} kcal is a "
-                    "deficit deeper than 25 per cent. Raise calories."))
+    # Compared against the enforced intake floor, not against a separate 75
+    # per cent of maintenance. Those were two definitions of "too deep", and
+    # once the gym cost was repriced they disagreed: for two example profiles
+    # the floor the document names as a minimum fell BELOW the line the same
+    # document calls too deep, so a reader eating exactly the stated minimum
+    # tripped a warning printed four pages earlier.
+    floor = lowest_intake_kcal(p)
+    if kcal < floor:
+        out.append(("strong", f"Eating {kcal:.0f} kcal against {t:.0f} kcal "
+                    f"leaves less than {EA_FLOOR} calories per kg of fat-free "
+                    f"mass after training is paid for. The floor for you is "
+                    f"{floor:.0f} a day. Raise calories."))
     out.append(("strong", "Resistance training moves hormones for under an hour "
                 "after a session. It does not change resting levels."))
 
@@ -724,20 +750,40 @@ def chilled(p):
 
 # ==================================================== body composition
 
+# Waist as a share of height. NICE NG246: under 0.5 healthy, 0.5 to 0.59
+# increased risk, 0.6 and above high risk. Named rather than inline so the
+# registry can read the boundaries back and the document cannot drift from them.
+WAIST_HEIGHT_BANDS = (0.5, 0.6)
+
+
 def waist_height_flag(p):
+    raised, high = WAIST_HEIGHT_BANDS
     r = p["waist_cm"] / p["cm"]
-    return (r, "high") if r >= 0.6 else (r, "raised") if r >= 0.5 else (r, "ok")
+    return (r, "high") if r >= high else (r, "raised") if r >= raised else (r, "ok")
+
+
+# Healthy body-fat bands by sex and age, from Gallagher 2000, which derives
+# them by anchoring body fat to the body mass index range 18.5 to 25.
+#
+# Two defects, found one after the other. The women's band read 18 to 30
+# against a source measuring 21.0 to 32.9, so its floor sat three points low.
+# Then the corrected band was applied at every age, and the document printed
+# the twenty-to-thirty-nine figures to a 72-year-old under the words "healthy
+# body fat for you". The source reports bands by age because body fat rises
+# with age at a constant body mass index; reading only `sex` threw that away.
+BODYFAT_BANDS = {
+    "m": ((40, (8, 20)), (60, (11, 22)), (200, (13, 25))),
+    "f": ((40, (21, 33)), (60, (23, 34)), (200, (24, 36))),
+}
 
 
 def healthy_bodyfat_range(p):
-    """Gallagher 2000, for adults aged 20 to 39.
-
-    The women's band was 18 to 30. The source's measured healthy range for
-    women is 21.0 to 32.9, so the old lower bound sat three points below the
-    floor it claimed to come from and the upper bound truncated it. The men's
-    band is close to the source's 8.0 to 19.9 and is unchanged.
-    """
-    return (10, 20) if p.get("sex", "m") == "m" else (21, 33)
+    """The band for this reader's sex and age, not for a 30-year-old."""
+    age = p.get("age", 30)
+    for upper, band in BODYFAT_BANDS["f" if p.get("sex", "m") == "f" else "m"]:
+        if age < upper:
+            return band
+    raise ValueError("no body-fat band for this age")
 
 
 # ==================================================== injuries

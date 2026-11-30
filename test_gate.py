@@ -1,0 +1,379 @@
+"""
+What the audit does, end to end, to a plan that breaches a bound.
+
+Every other test in this repository checks a function. These check the only
+thing a reader experiences: whether `audit.py` lets a plan through. An
+adversarial review of the commit that introduced the evidence gate ran six
+mutations that gut safety -- reverting the arms fix, deleting the whole
+energy-availability verdict, removing the fat floor, relabelling the 65-and-over
+rep rule -- and all 215 tests passed through every one of them. Nothing ran the
+audit on a breaching plan and looked at the exit code.
+
+The review also built a plan feeding 974 calories a day to an 81 kg man
+training five times a week, which the engine passed and printed PASS for. That
+plan is the first test below.
+
+    python3 -m unittest test_gate -v
+"""
+import copy, json, os, unittest
+import audit, severity, physio
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def load(name):
+    with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+FOODS, ING = audit.load_foods(
+    os.path.join(HERE, "data/foods-india-egg-dairy.json"),
+    os.path.join(HERE, "data/ingredients.json"))
+LIB = {k: v for k, v in load("data/exercises-home-gym.json").items()
+       if not k.startswith("_")}
+ACTS = {k: v for k, v in load("data/activities.json").items()
+        if not k.startswith("_")}
+
+
+def verdict(profile, plan):
+    """(exit code, every severity raised, the whole printed text)."""
+    v, _ = audit.run(profile, plan, FOODS, LIB, ACTS)
+    return (severity.exit_code([k for k, _ in v]),
+            sorted({k for k, _ in v}),
+            " | ".join(m for _, m in v))
+
+
+def scaled(plan, factor):
+    """The same plan with every food quantity multiplied, to move the calories
+    without inventing a food the file does not have."""
+    out = copy.deepcopy(plan)
+    for key in ("day", "day_rest"):
+        for slot, items in (out.get(key) or {}).items():
+            out[key][slot] = [[n, round(q * factor, 3)] for n, q in items]
+    if "floor_day" in out:
+        out["floor_day"] = [[n, round(q * factor, 3)] for n, q in out["floor_day"]]
+    return out
+
+
+class AStarvationPlanIsRefused(unittest.TestCase):
+    """The case the review built. It is first because it is the one that
+    mattered: four bounds had each been demoted on defensible-looking grounds,
+    and together they left nothing standing between a reader and this."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def test_the_plan_as_shipped_passes(self):
+        code, levels, _ = verdict(self.p, self.plan)
+        self.assertEqual(code, 0, f"the shipped plan now fails: {levels}")
+
+    def test_a_plan_at_forty_per_cent_of_the_food_is_blocked(self):
+        code, levels, text = verdict(self.p, scaled(self.plan, 0.4))
+        self.assertEqual(code, 1, f"a 40 per cent plan passed: {text}")
+        self.assertIn("floor", levels)
+
+    def test_the_energy_availability_floor_is_what_catches_it(self):
+        _, _, text = verdict(self.p, scaled(self.plan, 0.4))
+        self.assertIn("Energy availability is under the 30 floor", text)
+
+    def test_the_fat_floor_is_also_raised_and_also_blocks(self):
+        code, _, text = verdict(self.p, scaled(self.plan, 0.4))
+        self.assertIn("under the", text)
+        self.assertIn("g floor", text)
+        self.assertEqual(code, 1)
+
+    def test_the_loss_rate_cap_is_raised_and_blocks(self):
+        _, _, text = verdict(self.p, scaled(self.plan, 0.4))
+        self.assertIn("exceeds the", text)
+        self.assertIn("kg cap", text)
+
+    def test_each_of_the_four_blocks_on_its_own(self):
+        """Severally, not just jointly. The review's point was that each looked
+        individually defensible, so each needs its own assertion."""
+        import evidence
+        for key in ("EA_FLOOR", "fat_floor_g", "max_weekly_loss_kg",
+                    "protein_target_g"):
+            self.assertIn(evidence.level_for(key), severity.BLOCKS, key)
+
+
+class TheEnergyFloorIsJudgedAtThePrecautionaryEnd(unittest.TestCase):
+    """The error bar widens the bound, it does not excuse it. An earlier
+    version blocked only when both ends of the fat-free-mass estimate breached,
+    so a reader whose point estimate was under the floor got an advisory."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def test_a_point_estimate_breach_blocks(self):
+        for factor in (0.80, 0.85, 0.87):
+            plan = scaled(self.plan, factor)
+            ea, _ = physio.energy_availability(
+                self.p, audit.run(self.p, plan, FOODS, LIB, ACTS)[1]["weekly"])
+            if ea >= physio.EA_FLOOR:
+                continue
+            code, _, text = verdict(self.p, plan)
+            self.assertEqual(code, 1,
+                             f"point estimate {ea} is under the floor and the "
+                             f"plan passed at {factor}: {text}")
+
+    def test_a_breach_at_the_leaner_end_alone_still_blocks(self):
+        """Found by bisecting for a plan that breaches at one end only."""
+        found = False
+        for factor in [x / 200 for x in range(150, 200)]:
+            plan = scaled(self.plan, factor)
+            _, s = audit.run(self.p, plan, FOODS, LIB, ACTS)
+            cost = physio.training_cost_kcal(self.p)
+            lo, hi = physio.fat_free_mass_band(self.p)
+            worst = (s["weekly"] - cost) / hi
+            best = (s["weekly"] - cost) / lo
+            if worst < physio.EA_FLOOR <= best:
+                found = True
+                code, _, text = verdict(self.p, plan)
+                self.assertEqual(code, 1,
+                                 f"a one-ended breach passed: {text}")
+                self.assertIn("leaner end", text)
+        self.assertTrue(found, "no plan in the sweep straddled the band")
+
+    def test_the_verdict_names_both_ends(self):
+        _, _, text = verdict(self.p, scaled(self.plan, 0.4))
+        lo, hi = physio.fat_free_mass_band(self.p)
+        self.assertIn(f"{hi} kg", text)
+        self.assertIn(f"{lo} kg", text)
+
+    def test_it_does_not_depend_on_the_reader_being_a_woman(self):
+        """It used to block for a woman and report for a man. That counted a
+        postmenopausal woman as inside a population defined by regular
+        menstruation, and let a man eat 974 calories a day."""
+        woman = dict(self.p, sex="f", pregnant=False, postpartum_weeks=False,
+                     menstrual_status="postmenopausal")
+        for label, p in (("man", dict(self.p, sex="m")), ("woman", woman)):
+            code, _, text = verdict(p, scaled(self.plan, 0.4))
+            self.assertEqual(code, 1, f"{label} passed: {text}")
+
+
+class AdvisoryBoundsDoNotBlock(unittest.TestCase):
+    """The other half of the design. These are the ones the whole exercise was
+    for: a number with nothing behind it, whose breach costs nobody their
+    health, reports and lets the reader decide."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def test_a_session_over_its_budget_reports_and_passes(self):
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        for e in plan["week"][day]:
+            e["sets"] = e["sets"] + 2
+        code, levels, text = verdict(self.p, plan)
+        self.assertIn("min budget", text, "the session bound did not fire")
+        self.assertIn("flag", levels)
+        self.assertEqual(code, 0, f"a long session blocked: {text}")
+
+    def test_a_grim_meal_reports_and_passes(self):
+        import coherence
+        probs = coherence.meal_problems(
+            [("boiled egg 1", 6)], {"boiled egg 1": dict(
+                role="anchor", cuisine=[], palatability=1)})
+        self.assertTrue(probs)
+        self.assertEqual(severity.exit_code([k for k, _ in probs]), 0)
+
+    def test_an_unfollowed_block_reports_and_passes(self):
+        import checkin
+        rows = [dict(date=f"2026-11-{d}", kg=72.0, waist_cm=94.0,
+                     sessions_done=1, sessions_planned=5)
+                for d in ("09", "16", "23")]
+        probs = checkin.problems(rows, plan_days=5)
+        self.assertTrue(probs, "an unfollowed block raised nothing")
+        self.assertEqual(severity.exit_code([k for k, _ in probs]), 0)
+
+
+class TheVolumeCeilingAppliesToEverything(unittest.TestCase):
+    """The exemption's rationale is that indirect volume makes a weekly MINIMUM
+    meaningless for arms and core. It was applied to the ceiling too, and a
+    review built a plan with 40 weekly sets of delts against a ceiling of 22
+    that the engine passed."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def pile_on(self, muscle, sets):
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"][day].append(dict(name="lateral raise", muscle=muscle,
+                                      sets=sets, reps="10-12"))
+        return plan
+
+    def test_forty_sets_of_an_exempt_muscle_is_blocked(self):
+        code, levels, text = verdict(self.p, self.pile_on("delts", 40))
+        self.assertIn("set ceiling", text, "the ceiling did not fire on delts")
+        self.assertIn("floor", levels)
+        self.assertEqual(code, 1, f"40 sets of delts passed: {text}")
+
+    def test_forty_sets_of_a_normal_muscle_is_blocked_too(self):
+        code, _, text = verdict(self.p, self.pile_on("chest", 40))
+        self.assertEqual(code, 1, f"40 sets of chest passed: {text}")
+
+    def test_the_frequency_floor_still_exempts_arms(self):
+        """The part of the exemption that is defensible stays."""
+        code, _, text = verdict(self.p, self.plan)
+        self.assertEqual(code, 0)
+        self.assertNotIn("triceps is a priority", text)
+
+
+class ANamedGoalIsCheckedOrRefused(unittest.TestCase):
+    """The exemption now lifts when a muscle is named as a goal, so the goal
+    vocabulary became load-bearing -- and nothing validated it. A reader who
+    wrote "arms" got a violation about a muscle that does not exist, and the
+    muscles they meant stayed exempt."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def test_a_goal_naming_nothing_in_the_plan_is_refused(self):
+        p = dict(self.p, goals=[{"want": "size", "of": "arms"}])
+        code, levels, text = verdict(p, self.plan)
+        self.assertIn("refusal", levels)
+        self.assertIn("'arms'", text)
+        self.assertIn("no exercise in this plan trains", text)
+        self.assertEqual(code, 1)
+
+    def test_the_refusal_lists_what_the_plan_does_train(self):
+        p = dict(self.p, goals=[{"want": "size", "of": "abs"}])
+        _, _, text = verdict(p, self.plan)
+        self.assertIn("triceps", text)
+
+    def test_a_strength_goal_names_a_lift_not_a_muscle(self):
+        """The first version of this check validated every `of` against the
+        muscle list, and refused a shipped example for wanting a bigger leg
+        press. A size goal names a muscle; a strength goal names a lift."""
+        lift = sorted({e["name"] for exs in self.plan["week"].values()
+                       for e in exs})[0]
+        p = dict(self.p, goals=[{"want": "strength", "of": lift}])
+        code, _, text = verdict(p, self.plan)
+        self.assertNotIn("which this plan does not contain", text)
+        self.assertEqual(code, 0)
+
+    def test_a_strength_goal_naming_a_lift_that_is_not_there_is_refused(self):
+        p = dict(self.p, goals=[{"want": "strength", "of": "atlas stone"}])
+        code, levels, text = verdict(p, self.plan)
+        self.assertIn("refusal", levels)
+        self.assertIn("atlas stone", text)
+        self.assertEqual(code, 1)
+
+    def test_naming_an_exempt_muscle_lifts_its_exemption(self):
+        """It reports rather than blocks, and that is the right answer. The
+        volume minimum for a named muscle is the lower bound plus two, a number
+        with no source, and under-training your triceps is not a health harm.
+        What matters is that it is no longer silent: before this change the goal
+        was accepted, printed in the document, and checked by nothing at all."""
+        p = dict(self.p, goals=[{"want": "size", "of": "triceps"}])
+        code, levels, text = verdict(p, self.plan)
+        self.assertIn("triceps is a priority", text,
+                      "naming triceps as a goal still checks nothing")
+        self.assertIn("flag", levels)
+        self.assertEqual(code, 0)
+
+    def test_a_named_muscle_trained_once_a_week_does_block(self):
+        """The frequency floor is a different matter: twice a week is the one
+        part of the volume literature the engine has a real source for."""
+        plan = copy.deepcopy(self.plan)
+        for day in list(plan["week"])[1:]:
+            plan["week"][day] = [e for e in plan["week"][day]
+                                 if e["muscle"] != "chest"
+                                 and "chest" not in e.get("also", [])]
+        p = dict(self.p, goals=[{"want": "size", "of": "chest"}])
+        code, _, text = verdict(p, plan)
+        self.assertIn("chest is a priority trained 1x/week", text)
+        self.assertEqual(code, 1)
+
+    def test_a_real_muscle_name_is_accepted(self):
+        p = dict(self.p, goals=[{"want": "size", "of": "chest"}])
+        _, _, text = verdict(p, self.plan)
+        self.assertNotIn("no exercise in this plan trains", text)
+
+
+class AnOlderReaderIsNotGivenNearMaximalWork(unittest.TestCase):
+
+    def setUp(self):
+        self.p = dict(load("profiles/example-a.json"),
+                      age=72, medically_cleared=True, training_age_yrs=0)
+        self.plan = load("plans/example-a.json")
+
+    def test_a_three_to_five_rep_range_is_refused(self):
+        plan = copy.deepcopy(self.plan)
+        sorted(plan["week"])[0]
+        for day in plan["week"]:
+            for e in plan["week"][day]:
+                e["reps"] = "3-5"
+        code, levels, text = verdict(self.p, plan)
+        self.assertIn("refusal", levels)
+        self.assertIn("near-maximal range", text)
+        self.assertEqual(code, 1, f"3-5 reps at 72 passed: {text}")
+
+    def test_the_range_the_guideline_recommends_is_accepted(self):
+        plan = copy.deepcopy(self.plan)
+        for day in plan["week"]:
+            for e in plan["week"][day]:
+                e["reps"] = "6-12"
+        _, _, text = verdict(self.p, plan)
+        self.assertNotIn("near-maximal range", text,
+                         "6-12 reps fired a rule that tests the top of the range")
+
+
+class ADeloadWeekCanBeWrittenDown(unittest.TestCase):
+    """week_overrides exists so a reduced week can state its sets instead of
+    relying on a sentence telling the reader to halve them. The first version
+    held every override to the full-volume week's priority minimum, which
+    refused the one case it was built for."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def halved(self):
+        return {d: [dict(e, sets=max(1, e["sets"] // 2)) for e in exs]
+                for d, exs in self.plan["week"].items()}
+
+    def test_a_halved_deload_week_is_accepted(self):
+        plan = dict(self.plan, week_overrides={"deload": self.halved()})
+        code, _, text = verdict(self.p, plan)
+        self.assertNotIn("deload week", text,
+                         f"a halved deload week was refused: {text}")
+        self.assertEqual(code, 0)
+
+    def test_an_override_still_cannot_exceed_the_ceiling(self):
+        week = self.halved()
+        day = sorted(week)[0]
+        week[day].append(dict(name="standing calf raise", muscle="calves",
+                              sets=40, reps="8-12"))
+        plan = dict(self.plan, week_overrides={"deload": week})
+        code, _, text = verdict(self.p, plan)
+        self.assertIn("deload week", text)
+        self.assertIn("set ceiling", text)
+        self.assertEqual(code, 1)
+
+    def test_an_override_still_cannot_name_an_unknown_exercise(self):
+        week = self.halved()
+        week[sorted(week)[0]].append(
+            dict(name="zercher good morning", muscle="back", sets=1, reps="8-10"))
+        plan = dict(self.plan, week_overrides={"deload": week})
+        code, levels, text = verdict(self.p, plan)
+        self.assertIn("refusal", levels)
+        self.assertIn("zercher good morning", text)
+        self.assertEqual(code, 1)
+
+    def test_the_full_volume_week_is_still_held_to_the_minimum(self):
+        """Dropping the minimum for overrides must not drop it for the week the
+        reader actually trains most of the time."""
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"] = {day: plan["week"][day]}
+        p = dict(self.p, days=1)
+        code, _, text = verdict(p, plan)
+        self.assertIn("under the", text)
+        self.assertEqual(code, 1)

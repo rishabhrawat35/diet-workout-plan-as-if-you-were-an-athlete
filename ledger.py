@@ -99,7 +99,8 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
         f"is 0.75 per cent of your bodyweight, and below "
         f"{physio.lowest_intake_kcal(p):.0f} calories a day the energy left "
         f"after training falls under {physio.EA_FLOOR} per kg of fat-free mass, "
-        f"which is where androgen output is affected.",
+        f"which is where menstrual function and bone formation are affected "
+        f"in women and androgen output in men.",
         "physio.tdee, physio.max_weekly_loss_kg, physio.lowest_intake_kcal")
 
     fat_g = physio.cooking_fat_g(p)

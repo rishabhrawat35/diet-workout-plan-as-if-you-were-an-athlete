@@ -329,17 +329,26 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
     mark("measurement")
     w("## Measure")
     w("")
-    w("| What | How often | Do this when |")
+    w("Everything here is weekly. One line a week is the whole record, and "
+      "nothing in this plan asks you to log a session, a meal or a daily "
+      "weight.")
+    w("")
+    w("| What | When | Do this when |")
     w("|---|---|---|")
-    w(f"| Waist at the navel, before food | Weekly | Stop the deficit at "
-      f"{physio.deficit_stop_waist_cm(p):g} cm |")
-    w("| Bodyweight, morning, 7 day average | Daily, read weekly | Under 0.2 kg "
-      "a week for 3 weeks: remove 150 calories. Over 0.7 kg a week: add 150 |")
+    w(f"| Waist at the navel, before food | Once a week | Past "
+      f"{physio.deficit_stop_waist_cm(p):g} cm is where this plan stops asking "
+      f"for a deficit |")
+    w("| Bodyweight, morning, before food | Once a week, the same morning each "
+      "week | Under 0.2 kg a week across 3 weeks: remove 150 calories. Over "
+      "0.7 kg a week: add 150 |")
     lifts = physio.tracked_lifts(p, plan)
-    w(f"| Top set weight on {units.join_words(lifts)} | Weekly | Falling for 2 "
-      "weeks in a row: add 200 calories |")
-    w("| Hours slept | Daily | Under 6.5 hours for a week: shorten the block by "
-      "one week and deload early |")
+    w(f"| Working weight on {units.join_words(lifts)} | Once a week | Not "
+      f"moving across 3 weeks you actually trained: check you are reaching the "
+      f"top of the rep range before adding calories |")
+    w("| Sessions done out of those planned | Once a week | Under four in five "
+      "across 3 weeks: change nothing about the plan until that comes up |")
+    w("| Hours slept, roughly | Once a week | Under 6.5 hours most nights for a "
+      "week: shorten the block by one week and deload early |")
     w("")
 
     mark("bad_day", "substitution")
@@ -493,7 +502,7 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
       f"week and the eating week are the same week.")
     w("")
 
-    w("### Every threshold this plan applies, and where its number came from")
+    w("### Every threshold this engine applies, and where its number came from")
     w("")
     counts = evidence.tiers()
     unsourced = evidence.unsourced()
@@ -504,11 +513,22 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
       f"{counts.get('weak', 0)} are rules of thumb, and {len(unsourced)} of "
       f"those have no identifiable source at all.")
     w("")
-    w("A threshold may stop this plan only when its number is anchored in "
+    w(f"Not all {len(evidence.RULES)} apply to you: a rule about pregnancy or "
+      f"about being over 65 is listed here whether or not it could ever fire "
+      f"for this plan. Each one says what it does.")
+    w("")
+    w("A threshold is enforced on its merits when its number is anchored in "
       "something and the quantity it is compared against is measured rather "
-      "than estimated. Every other threshold is reported and left to you to "
-      "weigh, which is why a line in the audit can say a bound was crossed and "
-      "then decline to enforce it.")
+      "than estimated. A threshold whose number is thin is enforced anyway "
+      "when being wrong would cost you your health and could not be undone by "
+      "editing the plan next week, and in that case it says so rather than "
+      "implying somebody measured it. Everything else is reported and left to "
+      "you to weigh.")
+    prec = evidence.precautionary()
+    if prec:
+        w("")
+        w(f"{len(prec)} are enforced as precautions on thin numbers: "
+          f"{', '.join(evidence.RULES[k]['label'].lower() for k in prec)}.")
     w("")
     for tier, heading in (("strong", "Measured, or an official recommendation"),
                           ("moderate", "Direction supported, number chosen"),
@@ -521,6 +541,11 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
         w("")
         for key, r in rows:
             w(f"- **{r['label']}** -- {evidence.role(key)}.")
+            value = evidence.live_value(key, p)
+            if value is not None:
+                w(f"    - In force for you: {value}")
+            else:
+                w(f"    - No single number: {evidence.NO_SINGLE_VALUE[key]}")
             w(f"    - Source: {r['source']}")
             w(f"    - Measured on: {r['population']}")
             if r.get("note"):
