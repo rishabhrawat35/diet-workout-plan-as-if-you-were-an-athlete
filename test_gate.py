@@ -182,7 +182,7 @@ class AdvisoryBoundsDoNotBlock(unittest.TestCase):
 
     def test_an_unfollowed_block_reports_and_passes(self):
         import checkin
-        rows = [dict(date=f"2026-11-{d}", kg=72.0, waist_cm=94.0,
+        rows = [dict(date=f"2026-11-{d}", kg=72.0, waist_cm=88.0,
                      sessions_done=1, sessions_planned=5)
                 for d in ("09", "16", "23")]
         probs = checkin.problems(rows, plan_days=5)

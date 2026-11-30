@@ -1,6 +1,13 @@
 __pycache__/
 *.pyc
 
+# The terms the privacy scan looks for. They are a person's name, employer,
+# city and vertebral levels, so the list cannot live in a tracked file: the
+# scan would then publish exactly what it exists to keep out, and for three
+# months it did.
+privacy-terms.txt
+privacy-handle.txt
+
 # Anything personal. The engine is generic; a filled-in profile is not.
 profiles/private-*.json
 plans/private-*.json

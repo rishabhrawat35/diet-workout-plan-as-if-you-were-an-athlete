@@ -11,7 +11,7 @@ import json, os, tempfile, unittest
 import checkin, evidence
 
 W = lambda d, kg, done, planned=5, **kw: dict(
-    date=d, kg=kg, waist_cm=94.0, sessions_done=done,
+    date=d, kg=kg, waist_cm=88.0, sessions_done=done,
     sessions_planned=planned, **kw)
 
 
@@ -24,7 +24,7 @@ class Loading(unittest.TestCase):
     def test_rows_come_back_oldest_first_whatever_order_they_were_written(self):
         fd, path = tempfile.mkstemp(suffix=".json")
         with os.fdopen(fd, "w") as f:
-            json.dump([W("2026-11-16", 80.4, 1), W("2026-11-09", 81.4, 5)], f)
+            json.dump([W("2026-11-16", 71.4, 1), W("2026-11-09", 72.4, 5)], f)
         try:
             rows = checkin.load(path)
             self.assertEqual([r["date"] for r in rows],
@@ -55,7 +55,7 @@ class Adherence(unittest.TestCase):
         self.assertEqual(checkin.problems(rows), [])
 
     def test_a_missed_block_is_reported(self):
-        rows = [W("2026-11-09", 81.4, 1), W("2026-11-16", 72.0, 2),
+        rows = [W("2026-11-09", 72.4, 1), W("2026-11-16", 72.0, 2),
                 W("2026-11-23", 72.0, 1)]
         kinds = [k for k, _ in checkin.problems(rows)]
         self.assertIn("flag", kinds)
@@ -64,7 +64,7 @@ class Adherence(unittest.TestCase):
         self.assertIn("cannot separate", msg)
 
     def test_a_followed_block_is_not_reported(self):
-        rows = [W("2026-11-09", 81.4, 5), W("2026-11-16", 72.0, 5),
+        rows = [W("2026-11-09", 72.4, 5), W("2026-11-16", 72.0, 5),
                 W("2026-11-23", 80.8, 4)]
         self.assertEqual(checkin.problems(rows, plan_days=5), [])
 
@@ -72,22 +72,22 @@ class Adherence(unittest.TestCase):
 class WeightIsNotAlwaysEvidence(unittest.TestCase):
 
     def test_an_excluded_weight_leaves_the_trend_but_stays_in_the_count(self):
-        rows = [W("2026-11-09", 81.4, 5), W("2026-11-16", 80.4, 5,
+        rows = [W("2026-11-09", 72.4, 5), W("2026-11-16", 71.4, 5,
                                             ignore_weight="fever, four days")]
         self.assertEqual(len(checkin.weighed(rows)), 1)
         self.assertEqual(checkin.adherence(rows)[0], 10)
 
     def test_an_absent_weight_is_not_a_loss_of_everything(self):
-        rows = [W("2026-11-09", 81.4, 5),
+        rows = [W("2026-11-09", 72.4, 5),
                 dict(date="2026-11-16", sessions_done=5, sessions_planned=5)]
         self.assertIsNone(checkin.rate_kg_per_week(rows))
 
     def test_one_usable_row_is_not_a_trend(self):
-        self.assertIsNone(checkin.rate_kg_per_week([W("2026-11-09", 81.4, 5)]))
+        self.assertIsNone(checkin.rate_kg_per_week([W("2026-11-09", 72.4, 5)]))
         self.assertIsNone(checkin.rate_kg_per_week([]))
 
     def test_a_rate_is_per_week_not_per_history(self):
-        rows = [W("2026-11-02", 82.0, 5), W("2026-11-09", 81.5, 5),
+        rows = [W("2026-11-02", 73.0, 5), W("2026-11-09", 72.5, 5),
                 W("2026-11-16", 72.0, 5)]
         self.assertAlmostEqual(checkin.rate_kg_per_week(rows), -0.5)
 
@@ -102,9 +102,9 @@ class NothingHereDecidesAnything(unittest.TestCase):
 
     def test_every_problem_is_advisory(self):
         import severity
-        cases = ([W("2026-11-09", 81.4, 0), W("2026-11-16", 72.0, 0),
+        cases = ([W("2026-11-09", 72.4, 0), W("2026-11-16", 72.0, 0),
                   W("2026-11-23", 72.0, 0)],
-                 [W("2026-11-09", 81.4, 1, planned=3)],
+                 [W("2026-11-09", 72.4, 1, planned=3)],
                  [dict(date="2026-11-09", sessions_done=1, sessions_planned=5)])
         for rows in cases:
             for level, _ in checkin.problems(rows, plan_days=5):
@@ -116,7 +116,7 @@ class NothingHereDecidesAnything(unittest.TestCase):
         self.assertEqual(evidence.RULES["ADHERENCE_FLOOR"]["tier"], "weak")
 
     def test_a_stale_session_count_is_noticed_in_either_direction(self):
-        rows = [W("2026-11-09", 81.4, 3, planned=3)]
+        rows = [W("2026-11-09", 72.4, 3, planned=3)]
         msg = " ".join(m for _, m in checkin.problems(rows, plan_days=5))
         self.assertIn("out of date", msg)
 
@@ -127,14 +127,14 @@ class Narration(unittest.TestCase):
         self.assertEqual(checkin.lines([]), [])
 
     def test_an_exclusion_states_its_reason(self):
-        rows = [W("2026-11-09", 81.4, 5),
-                W("2026-11-16", 80.4, 5, ignore_weight="fever, four days")]
+        rows = [W("2026-11-09", 72.4, 5),
+                W("2026-11-16", 71.4, 5, ignore_weight="fever, four days")]
         text = " ".join(checkin.lines(rows))
         self.assertIn("fever, four days", text)
         self.assertIn("excluded from the trend", text)
 
     def test_every_line_is_a_whole_sentence(self):
-        rows = [W("2026-11-09", 81.4, 5), W("2026-11-16", 80.9, 3)]
+        rows = [W("2026-11-09", 72.4, 5), W("2026-11-16", 71.9, 3)]
         for line in checkin.lines(rows):
             self.assertTrue(line.endswith("."), f"not a sentence: {line!r}")
             self.assertEqual(line, line.strip())
@@ -145,8 +145,8 @@ class LoadIsTheOnlyRecordOfProgression(unittest.TestCase):
     said add weight when the top of the rep range is reached, and no later run
     could tell whether that had happened. One number per lift per week can."""
 
-    ROWS = [W("2026-11-02", 82.0, 5, lifts={"leg press": 120, "incline machine press": 30}),
-            W("2026-11-09", 81.5, 5, lifts={"leg press": 125, "incline machine press": 30}),
+    ROWS = [W("2026-11-02", 73.0, 5, lifts={"leg press": 120, "incline machine press": 30}),
+            W("2026-11-09", 72.5, 5, lifts={"leg press": 125, "incline machine press": 30}),
             W("2026-11-16", 72.0, 5, lifts={"leg press": 130, "incline machine press": 30})]
 
     def test_a_lift_that_moved_reports_how_far(self):

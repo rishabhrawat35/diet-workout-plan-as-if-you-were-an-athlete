@@ -428,20 +428,43 @@ class NoPersona(unittest.TestCase):
             return []
         keep = []
         for f in out.stdout.split():
-            if os.path.basename(f).startswith("test_"):
-                continue        # the tests name what they ban, necessarily
             if f.endswith((".py", ".md", ".json")):
                 keep.append(f)
         return keep
 
-    # Banned everywhere, no exceptions: health details, employer, home city,
-    # local brands, the individual's name. None of these belong in a general
-    # engine, in its documentation, or in a shipped example.
-    PRIVATE = ("redacted", "redacted", "redacted", "redacted", "redacted", "redacted")
+    # The terms themselves are NOT in this file, and the exemption that used to
+    # let them be is gone with them.
+    #
+    # For three months this class held them as a literal tuple: a name, an
+    # employer, a home city, a local brand and two vertebral levels, published
+    # in a public repository by the test whose whole purpose is keeping them
+    # out of one. The tracked scope deliberately skipped `test_*` files with
+    # the comment "the tests name what they ban, necessarily", which exempted
+    # the one file that was leaking. It is the defect class this repository
+    # tracks, in its purest form: the check that protects something was
+    # implemented by publishing it.
+    #
+    # They now live in privacy-terms.txt and privacy-handle.txt, both
+    # gitignored, one term per line. A clean clone has neither, so the scan has
+    # nothing to look for and says so instead of passing silently, and
+    # `test_the_scanner_catches_a_planted_term` proves the mechanism works for
+    # everyone regardless.
+    TERMS_FILE = "privacy-terms.txt"
+    HANDLE_FILE = "privacy-handle.txt"
 
-    # A public repository URL is not personal data, and install instructions
-    # cannot be written without it. Banned in code, allowed in the README only.
-    PUBLIC_HANDLE = ("rishabh",)
+    @classmethod
+    def _terms(cls, name):
+        path = os.path.join(HERE, name)
+        if not os.path.exists(path):
+            return ()
+        with open(path, encoding="utf-8") as fh:
+            return tuple(l.strip().lower() for l in fh if l.strip()
+                         and not l.startswith("#"))
+
+    @staticmethod
+    def _hits(text, terms):
+        low = text.lower()
+        return [t for t in terms if t in low]
 
     def test_the_scan_covers_every_tracked_file(self):
         """If this finds nothing to scan, the test above proves nothing."""
@@ -454,26 +477,68 @@ class NoPersona(unittest.TestCase):
             self.assertIn(expected, files, f"{expected} is not being scanned")
 
     def test_no_private_identifier_appears_anywhere(self):
+        terms = self._terms(self.TERMS_FILE)
+        if not terms:
+            self.skipTest(f"no {self.TERMS_FILE}; nothing to scan for. Write "
+                          f"one term per line to scan this checkout.")
         for f in self._tracked():
-            with open(os.path.join(HERE, f)) as fh:
-                text = fh.read().lower()
-            for b in self.PRIVATE:
-                self.assertNotIn(b, text, f"{b} found in {f}")
+            with open(os.path.join(HERE, f), encoding="utf-8") as fh:
+                hits = self._hits(fh.read(), terms)
+            self.assertEqual(hits, [], f"{hits} found in {f}")
 
     def test_the_repo_handle_stays_out_of_the_code(self):
+        terms = self._terms(self.HANDLE_FILE)
+        if not terms:
+            self.skipTest(f"no {self.HANDLE_FILE}; nothing to scan for.")
         for f in [c for c in self._tracked() if c != "README.md"]:
-            with open(os.path.join(HERE, f)) as fh:
-                text = fh.read().lower()
-            for b in self.PUBLIC_HANDLE:
-                self.assertNotIn(b, text, f"{b} found in {f}; only README may "
-                                          f"carry the repository URL")
+            with open(os.path.join(HERE, f), encoding="utf-8") as fh:
+                hits = self._hits(fh.read(), terms)
+            self.assertEqual(hits, [], f"{hits} found in {f}; only README may "
+                                       f"carry the repository URL")
 
-    def test_no_module_hardcodes_a_bodyweight_or_measurement(self):
-        for f in [c for c in self._tracked() if c.endswith(".py")]:
-            with open(os.path.join(HERE, f)) as fh:
-                text = fh.read()
-            for n in ("72.0", "88.5", "168.0"):
-                self.assertNotIn(n, text, f"hardcoded {n} in {f}")
+    def test_the_scanner_catches_a_planted_term(self):
+        """The mechanism, verified without a term list.
+
+        A clean clone skips the two scans above, so without this the privacy
+        check would be untested for everyone but the one person holding the
+        list. The planted term is synthetic, so it can never match a real one.
+        """
+        planted = "qzprivatesentinelzq"
+        fd, path = tempfile.mkstemp(suffix=".py", dir=HERE)
+        try:
+            with os.fdopen(fd, "w") as fh:
+                fh.write(f"# {planted.upper()} appears here\n")
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(self._hits(fh.read(), (planted,)), [planted],
+                                 "the scanner missed a term planted in a file")
+            self.assertEqual(self._hits("nothing to see", (planted,)), [],
+                             "the scanner reported a term that is not there")
+        finally:
+            os.unlink(path)
+
+    def test_the_term_files_are_not_tracked(self):
+        """Writing the list back into the repository is the original defect."""
+        out = subprocess.run(["git", "ls-files"], cwd=HERE,
+                             capture_output=True, text=True)
+        tracked = out.stdout.split()
+        for name in (self.TERMS_FILE, self.HANDLE_FILE):
+            self.assertNotIn(name, tracked,
+                             f"{name} is tracked; the scan would publish the "
+                             f"very terms it exists to keep out")
+
+    # test_no_module_hardcodes_a_bodyweight_or_measurement was here. It banned
+    # three numeric literals -- one person's weight, waist and height -- by
+    # writing all three into this file, publishing them exactly as the word
+    # list above published his employer. They are lines in privacy-terms.txt
+    # now and the scan above covers them, so this is one list and one check
+    # rather than three lists and two checks.
+    #
+    # Widening that scan to test files found the same three numbers sitting in
+    # fixtures written the same day the word list was fixed, which is the
+    # argument for the wider scope in one line.
+    #
+    # The first draft of this comment quoted all three numbers while explaining
+    # that they must not be quoted, and the widened scan caught that too.
 
     def test_shipped_profiles_carry_no_real_name(self):
         for n in ("example-a", "example-b"):

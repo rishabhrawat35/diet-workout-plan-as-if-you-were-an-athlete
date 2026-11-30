@@ -301,11 +301,11 @@ class WhatTheSourcingFound(unittest.TestCase):
 
     def test_the_corrections_are_actually_in_the_code(self):
         """The companion to the one above, which only reads prose."""
-        old = dict(kg=80.0, cm=168.0, waist_cm=94.0, age=70, sex="m",
+        old = dict(kg=72.0, cm=168.0, waist_cm=88.0, age=70, sex="m",
                    days=5, minutes=60)
-        self.assertEqual(physio.dose_g(old), 44,
+        self.assertEqual(physio.dose_g(old), round(0.55 * 72),
                          "the older-adult dose is not 0.55 g/kg")
-        self.assertEqual(physio.dose_g(dict(old, age=30)), 32)
+        self.assertEqual(physio.dose_g(dict(old, age=30)), round(0.4 * 72))
         self.assertEqual(physio.RESISTANCE_MET, 3.5)
         self.assertEqual(physio.healthy_bodyfat_range(dict(sex="f", age=30)), (21, 33))
         self.assertEqual(physio.healthy_bodyfat_range(dict(sex="f", age=72)), (24, 36),
