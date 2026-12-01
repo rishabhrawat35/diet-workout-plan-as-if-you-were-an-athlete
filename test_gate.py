@@ -75,7 +75,13 @@ class AStarvationPlanIsRefused(unittest.TestCase):
 
     def test_the_energy_availability_floor_is_what_catches_it(self):
         _, _, text = verdict(self.p, scaled(self.plan, 0.4))
-        self.assertIn("Energy availability is under the 30 floor", text)
+        self.assertIn(f"Energy availability is under the "
+                      f"{physio.ea_floor(self.p)} floor", text)
+
+    def test_the_floor_is_set_by_sex(self):
+        """30 is the figure measured in women; men get 25 (see physio.EA_FLOOR)."""
+        self.assertEqual(physio.ea_floor({"sex": "f"}), 30)
+        self.assertEqual(physio.ea_floor({"sex": "m"}), 25)
 
     def test_the_fat_floor_is_also_raised_and_also_blocks(self):
         code, _, text = verdict(self.p, scaled(self.plan, 0.4))
@@ -111,7 +117,7 @@ class TheEnergyFloorIsJudgedAtThePrecautionaryEnd(unittest.TestCase):
             plan = scaled(self.plan, factor)
             ea, _ = physio.energy_availability(
                 self.p, audit.run(self.p, plan, FOODS, LIB, ACTS)[1]["weekly"])
-            if ea >= physio.EA_FLOOR:
+            if ea >= physio.ea_floor(self.p):
                 continue
             code, _, text = verdict(self.p, plan)
             self.assertEqual(code, 1,
@@ -121,14 +127,14 @@ class TheEnergyFloorIsJudgedAtThePrecautionaryEnd(unittest.TestCase):
     def test_a_breach_at_the_leaner_end_alone_still_blocks(self):
         """Found by bisecting for a plan that breaches at one end only."""
         found = False
-        for factor in [x / 200 for x in range(150, 200)]:
+        for factor in [x / 200 for x in range(100, 200)]:
             plan = scaled(self.plan, factor)
             _, s = audit.run(self.p, plan, FOODS, LIB, ACTS)
             cost = physio.training_cost_kcal(self.p)
             lo, hi = physio.fat_free_mass_band(self.p)
-            worst = (s["weekly"] - cost) / hi
-            best = (s["weekly"] - cost) / lo
-            if worst < physio.EA_FLOOR <= best:
+            worst = round((s["weekly"] - cost) / hi, 1)
+            best = round((s["weekly"] - cost) / lo, 1)
+            if worst < physio.ea_floor(self.p) <= best:
                 found = True
                 code, _, text = verdict(self.p, plan)
                 self.assertEqual(code, 1,
@@ -589,11 +595,11 @@ class ThePrintedFloorIsTheEnforcedFloor(unittest.TestCase):
         floor = physio.lowest_intake_kcal(p)
         cost = physio.training_cost_kcal(p)
         lean = physio.fat_free_mass_band(p)[1]
-        self.assertAlmostEqual((floor - cost) / lean, physio.EA_FLOOR, places=2)
+        self.assertAlmostEqual((floor - cost) / lean, physio.ea_floor(p), places=2)
 
     def test_it_is_not_computed_from_the_point_estimate(self):
         p = self.profile()
-        point = physio.EA_FLOOR * physio.fat_free_mass_kg(p) \
+        point = physio.ea_floor(p) * physio.fat_free_mass_kg(p) \
             + physio.training_cost_kcal(p)
         self.assertGreater(physio.lowest_intake_kcal(p), point,
                            "the precautionary end is the higher floor")

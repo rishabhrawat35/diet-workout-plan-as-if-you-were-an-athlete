@@ -225,4 +225,4 @@ class TheStatedFloorIsTheEnforcedFloor(unittest.TestCase):
         floor = physio.lowest_intake_kcal(p)
         lean = physio.fat_free_mass_band(p)[1]
         ea = (floor - physio.training_cost_kcal(p)) / lean
-        self.assertAlmostEqual(ea, physio.EA_FLOOR, places=1)
+        self.assertAlmostEqual(ea, physio.ea_floor(p), places=1)

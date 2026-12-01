@@ -598,7 +598,24 @@ def fat_free_mass_band(p):
     return lo, hi
 
 
-EA_FLOOR = 30          # kcal per kg of fat-free mass per day
+# kcal per kg of fat-free mass per day, by sex.
+#
+# 30 is the women's figure (Loucks & Thuma 2003, luteinising hormone pulsatility
+# in 29 regularly menstruating women). It was applied to men as well, and for
+# one male profile it set the floor at 91 per cent of maintenance:
+# the plan could lose 0.15 kg a week, which across 24 weeks does not reach the
+# waist at which the same plan says to stop dieting. The loss-rate cap never got
+# a say. No male threshold has been established; in men, four days at 15 kcal
+# per kg did not move testosterone (Koehler 2016), and the IOC consensus places
+# any male threshold below the female one (Mountjoy 2023). 25 is the
+# conservative top of that range. It is still a floor, still enforced, and still
+# judged at the leaner end of the fat-free-mass band, so it cannot reopen the
+# 974-calorie case the single figure was introduced to stop.
+EA_FLOOR = {"f": 30, "m": 25}
+
+
+def ea_floor(p):
+    return EA_FLOOR["f" if p.get("sex") == "f" else "m"]
 
 # Calories in a kilogram of bodyweight, for turning a deficit into a rate of
 # loss. Used by the loss-rate cap, so the cap is only ever as good as this is.
@@ -624,15 +641,22 @@ RATE_STEP_KCAL = 150            # how much to move intake by, either way
 RATE_STEP_MIN_KCAL = 50
 
 
-def rate_band_kg(planned_kg_per_week):
+def rate_band_kg(planned_kg_per_week, cap_kg=None):
     """(slow below this, fast above this) for a plan aiming at `planned`.
+
+    The fast side never sits above `cap_kg`, the loss-rate cap. Twice a plan
+    aiming at 0.4 kg is 0.8, and a document telling a reader to act only past
+    0.8 let him lose 0.7 a week against a cap of 0.61 with nothing said.
 
     Rounded to a tenth of a kilogram because that is what a bathroom scale and
     a seven-day average can tell apart. Three decimal places on a rate derived
     from an estimated maintenance figure is precision nobody has.
     """
     r = abs(planned_kg_per_week)
-    return round(r * RATE_MISS_SHARE, 1), round(r * RATE_OVERSHOOT_SHARE, 1)
+    fast = round(r * RATE_OVERSHOOT_SHARE, 1)
+    if cap_kg is not None:
+        fast = min(fast, cap_kg)
+    return round(r * RATE_MISS_SHARE, 1), fast
 
 
 def rate_step_down_kcal(weekly_intake_kcal, p):
@@ -798,7 +822,7 @@ def lowest_intake_kcal(p):
     two have to be computed the same way or the engine disagrees with its own
     instructions, so this reads the same end.
     """
-    return EA_FLOOR * fat_free_mass_band(p)[1] + training_cost_kcal(p)
+    return ea_floor(p) * fat_free_mass_band(p)[1] + training_cost_kcal(p)
 
 
 def hormone_factors(p, fat_g, kcal):
@@ -827,7 +851,7 @@ def hormone_factors(p, fat_g, kcal):
     floor = lowest_intake_kcal(p)
     if kcal < floor:
         out.append(("strong", f"Eating {kcal:.0f} kcal against {t:.0f} kcal "
-                    f"leaves less than {EA_FLOOR} calories per kg of fat-free "
+                    f"leaves less than {ea_floor(p)} calories per kg of fat-free "
                     f"mass after training is paid for. The floor for you is "
                     f"{floor:.0f} a day. Raise calories."))
     out.append(("strong", "Resistance training moves hormones for under an hour "

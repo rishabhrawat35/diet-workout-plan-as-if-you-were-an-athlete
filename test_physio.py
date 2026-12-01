@@ -735,5 +735,11 @@ class EndToEnd(unittest.TestCase):
             self.assertNotIn(w, body, f"'{w}' is justification; move it below")
 
 
+class TheFastTriggerStopsAtTheCap(unittest.TestCase):
+    def test_twice_the_rate_is_capped(self):
+        self.assertEqual(P.rate_band_kg(0.40, 0.61), (0.2, 0.61))
+        self.assertEqual(P.rate_band_kg(0.15, 0.61), (0.1, 0.3))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

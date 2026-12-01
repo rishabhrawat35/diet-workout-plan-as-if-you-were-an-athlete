@@ -474,7 +474,7 @@ def run(p, plan, foods, lib, acts=None, history=()):
     ffm_lo, ffm_hi = physio.fat_free_mass_band(p)
     worst = round((weekly - cost) / ffm_hi, 1)
     best = round((weekly - cost) / ffm_lo, 1)
-    floor = physio.EA_FLOOR
+    floor = physio.ea_floor(p)
     if worst < floor:
         both = best < floor
         settled = ("at both ends of the estimate" if both else

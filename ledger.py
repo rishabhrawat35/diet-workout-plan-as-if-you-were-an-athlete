@@ -62,7 +62,7 @@ NOT_DECISIONS = {"missing_context", "require_context",
 
 NARRATED = {
     "bmr", "activity_factor", "tdee", "cooking_fat_g",
-    "lowest_intake_kcal",
+    "lowest_intake_kcal", "ea_floor",
     "in_deficit", "tracked_lifts", "protein_target_g", "fat_floor_g", "dose_g", "fibre_target_g", "fluid_ml",
     "deload_every_weeks", "diet_break_due_weeks", "max_weekly_loss_kg",
     "rate_band_kg", "rate_step_down_kcal", "tape_and_photo",
@@ -102,13 +102,13 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
         f"Not lower. The cap is {physio.max_weekly_loss_kg(p)} kg a week, which "
         f"is 0.75 per cent of your bodyweight, and below "
         f"{physio.lowest_intake_kcal(p):.0f} calories a day the energy left "
-        f"after training falls under {physio.EA_FLOOR} per kg of fat-free mass, "
+        f"after training falls under {physio.ea_floor(p)} per kg of fat-free mass, "
         f"which is where menstrual function and bone formation are affected "
         f"in women and androgen output in men.",
-        "physio.tdee, physio.max_weekly_loss_kg, physio.lowest_intake_kcal")
+        "physio.tdee, physio.max_weekly_loss_kg, physio.lowest_intake_kcal, physio.ea_floor")
 
     planned = (tdee - weekly_kcal) * 7 / physio.ENERGY_PER_KG_KCAL
-    slow, fast = physio.rate_band_kg(planned)
+    slow, fast = physio.rate_band_kg(planned, physio.max_weekly_loss_kg(p))
     step = physio.rate_step_down_kcal(weekly_kcal, p)
     add("Energy", f"Act on the scale below {slow:g} or above {fast:g} kg a week",
         f"This plan aims at {planned:.2f} kg a week, so the trigger is half "
@@ -272,7 +272,7 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
     ea, ffm = physio.energy_availability(p, weekly_kcal)
     add("Energy availability", f"{ea} kcal per kg of fat-free mass a day",
         f"Intake less the cost of training, over an estimated {ffm} kg of "
-        f"fat-free mass. Under {physio.EA_FLOOR} is where menstrual function "
+        f"fat-free mass. Under {physio.ea_floor(p)} is where menstrual function "
         f"and bone formation are affected in women and androgen output in men.",
         "The fat-free mass figure comes from height and waist and carries "
         "about 5 percentage points of error, so this is a flag with its "

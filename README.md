@@ -180,9 +180,20 @@ python3 audit.py --profile profiles/example-a.json --plan plans/example-d.json
 ```
 BLOCKS   FLOOR         The plan has 3 training days but the profile says 5 a week. The volume checks read the plan; the calorie target reads the profile.
 BLOCKS   FLOOR         training day: protein 124 g under the 152 g floor.
-BLOCKS   FLOOR         Energy availability is under the 30 floor at both ends of the estimate: 21.1 at 62.1 kg of fat-free mass and 23.7 at 55.4 kg (point estimate 22.3 at 58.8 kg). Raise calories or train less.
+BLOCKS   FLOOR         rest day: protein 125 g under the 152 g floor.
+BLOCKS   FLOOR         Energy availability is under the 25 floor at both ends of the estimate: 21.1 at 62.1 kg of fat-free mass and 23.7 at 55.4 kg (point estimate 22.3 at 58.8 kg). Raise calories or train less.
 BLOCKS   FLOOR         Losing 1.19 kg/week on the weekly average exceeds the 0.6 kg cap. The cap is 0.75 per cent of bodyweight, the midpoint of a recommended 0.5 to 1.0 per cent range; the one trial behind it compared 0.7 against 1.4 with nothing in between.
+BLOCKS   FLOOR         The floor day gives 124 g protein, under the 152 g floor. It is the day someone falls back on, so it is the last one that should miss.
+ADVISES  FLAG          back at 9.0 sets is under the 10 set lower bound, which is where the dose starts to work.
+ADVISES  FLAG          quads at 6.0 sets is under the 10 set lower bound, which is where the dose starts to work.
+ADVISES  FLAG          glutes at 6.0 sets is under the 10 set lower bound, which is where the dose starts to work.
+ADVISES  FLAG          chest at 6.0 sets is under the 10 set lower bound, which is where the dose starts to work.
+ADVISES  FLAG          hamstrings at 4.5 sets is under the 10 set lower bound, which is where the dose starts to work.
+ADVISES  FLAG          calves at 4.0 sets is under the 10 set lower bound, which is where the dose starts to work.
 ADVISES  FLAG          calves is a priority with 4.0 sets/week, under the 12 floor.
+ADVISES  FLAG          chest is a priority with 6.0 sets/week, under the 12 floor.
+ADVISES  FLAG          glutes is a priority with 6.0 sets/week, under the 12 floor.
+ADVISES  FLAG          plantarflexion/plantarflexion bent gets 4 sets a week and dorsiflexion gets none. One side of the joint is not being trained at all.
 
 BLOCKED -- every REFUSAL, SAFETY, FLOOR and ENERGY line above has to be fixed before this plan is handed to anyone.
 ```
@@ -398,7 +409,7 @@ Because that bound is a rule of thumb, or compares against an estimate, and brea
 
 ## 📌 Status
 
-Working, and in use by one person. Checked 30 November 2026: 253 tests passing, both shipped example pairs at exit 0, all three rendered documents clean.
+Working, and in use by one person. Checked 1 December 2026: 299 tests passing, both shipped example pairs at exit 0, all three rendered documents clean.
 
 **This is not medical advice.** Something that checks arithmetic is not a doctor, a dietitian or a coach. Where a number here disagrees with one your doctor gave you, listen to your doctor.
 

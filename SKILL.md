@@ -62,7 +62,7 @@ python3 -m unittest discover -p 'test_*.py'
 python3 audit.py --profile profiles/example-a.json --plan plans/example-a.json
 ```
 
-Expect 297 tests passing and exit 0. `audit.py`, `render.py` and `checkdoc.py`
+Expect 299 tests passing and exit 0. `audit.py`, `render.py` and `checkdoc.py`
 need the standard library only; `topdf.py` needs reportlab. If either command
 fails, say so rather than working around it.
 
@@ -255,6 +255,11 @@ verdict at both ends and judges it at the leaner end, because the precautionary
 end of a safety band is the harsh end. When only that end breaches, say so to
 the reader and tell them a body-composition measurement would settle which end
 applies.
+
+The floor is 30 kcal per kg of fat-free mass for women and 25 for men. The 30
+figure was measured in women; no male threshold has been established, and 25
+is the conservative top of the range the male studies point to. Applying 30 to
+a man left a deficit too small to reach the plan's own waist target.
 
 ## Step 5 — render and hand over
 

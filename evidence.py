@@ -148,7 +148,11 @@ RULES = {
                    "of LEAN body mass against a fixed exercise cost. The "
                    "measured outcome was luteinising hormone pulsatility.",
         estimate=True,
-        note="No equivalent threshold has ever been established in men, and the "
+        note="30 for women; 25 for men, which is a judgement: no male threshold "
+             "has been established, Koehler 2016 found four days at 15 kcal per "
+             "kg of fat-free mass did not move testosterone in men, and the IOC "
+             "REDs consensus (Mountjoy 2023) places any male threshold lower. "
+             "No equivalent threshold has ever been established in men, and the "
              "original is per kg of lean body mass rather than fat-free mass. "
              "Williams 2015 reports a linear dose-response with no threshold at "
              "all. Both sourcing passes agreed this cannot carry a refusal for "
@@ -1224,7 +1228,7 @@ def precautionary():
 # figures as current. Reading the value back is the only way prose and code can
 # be compared.
 VALUE_OF = {
-    "EA_FLOOR": ("physio", "EA_FLOOR", "const"),
+    "EA_FLOOR": ("physio", "ea_floor", "rule"),
     "RESISTANCE_MET": ("physio", "RESISTANCE_MET", "const"),
     "RFM_PRECISION_POINTS": (None, "_rfm_precision", "derived"),
     "FIBRE_TOLERANCE_G": ("physio", "FIBRE_TOLERANCE_G", "const"),

@@ -989,3 +989,24 @@ The general point is the one the volume lower bound made in a different place: a
 model that prices one thing will be read as though it priced everything. The
 set-time model was the only answer the engine had about whether a session fits,
 so it was treated as the answer to a question it had never been asked.
+
+## A floor measured in women set a man's deficit, and the fast trigger sat above the cap
+
+Found by holding a finished plan against what its reader asked for, which was
+fat loss first.
+
+The energy availability floor was 30 kcal per kg of fat-free mass for everyone.
+That figure comes from women. For one male profile it put the intake floor at
+91 per cent of maintenance, so the plan could lose 0.15 kg a week. Over 24 weeks
+that is about 3.5 kg, and the same document gave a waist at which to stop
+dieting that needs roughly twice that. The plan could
+not reach its own stopping point, and the loss-rate cap, the bound meant to
+decide how fast, never got a say. The floor is now 30 for women and 25 for men,
+the conservative top of what the male studies point to. It is still enforced and
+still judged at the leaner end of the fat-free-mass band, and the 974-calorie
+plan that made it a blocking bound is still refused.
+
+The lower floor exposed a second defect. The scale trigger said to add calories
+only past twice the planned rate. For a plan aiming at 0.4 kg a week that is 0.8,
+above the 0.61 kg cap, so a reader losing 0.7 a week was told nothing. The fast
+side is now never higher than the cap.

@@ -378,7 +378,7 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
     # number, and the step down stops at the intake floor. The fixed version
     # fired on a plan designed to lose 0.15 kg a week and then took the intake
     # below the floor printed two sections earlier in the same document.
-    slow, fast = physio.rate_band_kg(s["loss"])
+    slow, fast = physio.rate_band_kg(s["loss"], physio.max_weekly_loss_kg(p))
     step_down = physio.rate_step_down_kcal(s["weekly"], p)
     if step_down:
         down = (f"Under {slow:g} kg a week across 3 weeks: remove "
