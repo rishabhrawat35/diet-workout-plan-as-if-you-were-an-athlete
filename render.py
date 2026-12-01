@@ -314,6 +314,8 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
             # "already counted" beside a walk the audit had priced at 212.
             if lib.get("in_steps") and not p.get("measured_tdee_kcal"):
                 cost = "already counted in your step total"
+            elif p.get("measured_tdee_kcal") and a.get("already_measured"):
+                cost = "already inside your measured maintenance"
             else:
                 kc = physio.activity_kcal(one, ACTS) if ACTS else 0
                 cost = f"{kc:.0f}"

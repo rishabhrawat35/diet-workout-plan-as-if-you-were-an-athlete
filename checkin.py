@@ -78,13 +78,35 @@ def trailing(rows, weeks=TRAILING_WEEKS):
     return rows[-weeks:] if rows else []
 
 
+def counted(rows):
+    """Rows where somebody actually recorded how many sessions were done.
+
+    This file's own rule is that an absent field is absent and not zero, and
+    adherence broke it: it read `sessions_done` with a default of 0, so a row
+    carrying a plan of five and no count came out as nought out of five. That
+    is the most likely first row anybody writes, because the week before the
+    first check-in is the week nobody was counting. The engine would have
+    reported 0% adherence, refused to read the weight, and given the same
+    answer it gives someone who trained not at all.
+    """
+    return [r for r in rows if r.get("sessions_done") is not None]
+
+
+def uncounted(rows):
+    """Rows with a plan and no count. Adherence for them is unknown."""
+    return [r for r in rows
+            if r.get("sessions_done") is None and r.get("sessions_planned")]
+
+
 def adherence(rows, weeks=TRAILING_WEEKS):
     """(sessions done, sessions planned, share) over the trailing weeks.
 
-    Share is None when nothing was planned, which is not the same as zero.
+    Only rows that recorded a count are included. Share is None when none of
+    them did, or when nothing was planned; neither is the same as zero.
     """
-    done = sum(r.get("sessions_done", 0) for r in trailing(rows, weeks))
-    planned = sum(r.get("sessions_planned", 0) for r in trailing(rows, weeks))
+    rs = counted(trailing(rows, weeks))
+    done = sum(r["sessions_done"] for r in rs)
+    planned = sum(r.get("sessions_planned", 0) for r in rs)
     return done, planned, (done / planned if planned else None)
 
 
@@ -172,7 +194,18 @@ def problems(rows, plan_days=None, lifts=()):
                         f"of date."))
     # A stalled lift only means something when the sessions happened. In a
     # block that was half trained, a weight that did not move was not tested.
-    if lifts and (share is None or share >= ADHERENCE_FLOOR):
+    unknown = uncounted(trailing(rows))
+    if unknown:
+        out.append(("flag",
+                    f"{len(unknown)} of the last {weeks} check-ins record a "
+                    f"planned number of sessions and no count of what was "
+                    f"done, so adherence over this period is unknown rather "
+                    f"than low. Fill in sessions_done, or nothing here can "
+                    f"tell a plan that is not working from one that was not "
+                    f"followed."))
+    # A stalled lift only means something when the sessions are known to have
+    # happened. Unknown adherence is not evidence that they did.
+    if lifts and share is not None and share >= ADHERENCE_FLOOR:
         flat = stalled(rows, lifts)
         if flat:
             named = ", ".join(f"{l} ({c:+.1f} kg)" for l, c in flat)

@@ -34,7 +34,9 @@ REQUIRED = {
     "job":              "desk, shift, physical or travel",
     "steps":            "typical daily step count",
     "activities":       "everything other than the gym they can and will do, "
-                        "best first; [] if nothing",
+                        "best first; [] if nothing. An entry already happening "
+                        "when measured_tdee_kcal was taken carries "
+                        "already_measured: true",
     # ---- fields that change the programme and used to be optional.
     # Each of these was read with a silent default. `detrained` absent produced
     # the same calendar as false, so a deconditioned beginner got the full
@@ -166,11 +168,21 @@ def tdee(p, acts=None):
     anything computed here.
 
     A measurement already contains everything the person was doing while it was
-    taken. So `activities` is always added on top, and when a measured figure is
-    present the list must hold only what has been ADDED since measuring. List
-    the walk you are starting, not the stairs you were already climbing. Add
-    something and the measurement is stale: re-measure after three weeks and
-    clear the list.
+    taken. So `activities` is always added on top, except for the entries marked
+    `already_measured`, which the measurement already paid for and which are
+    therefore priced at zero.
+
+    The earlier rule was to delete those entries from the list. That was wrong,
+    because the field does two jobs: it prices energy and it counts the weekly
+    aerobic minutes against the public-health floor. Deleting a walk somebody
+    still takes every day fixes the double-count and in the same edit reports
+    their weekly aerobic minutes as zero. The flag separates
+    the two: the entry stays, so it is still an instruction in the document and
+    still counts towards the floor, and it costs nothing.
+
+    Add something new and the measurement is not stale, because the new entry is
+    unflagged and gets priced. Re-measure after three weeks if you want the
+    simpler number.
 
     `acts` is the activity library. It defaults to None so every existing
     caller keeps working and gets no activity contribution.
@@ -589,6 +601,11 @@ def activity_kcal(p, acts):
         lib = acts[a["do"]]
         if lib.get("in_steps") and not measured:
             continue
+        # Inside the measured figure already. Priced at zero, but still in the
+        # list, because it is still something the reader has to keep doing and
+        # it still counts towards the aerobic floor.
+        if measured and a.get("already_measured"):
+            continue
         total += (lib["met"] - 1) * 3.5 * p["kg"] / 200 * a["minutes"] * a["times"]
     return round(total / 7, 1)
 
@@ -863,6 +880,21 @@ INJURY_MAP = {
         ("sissy squat", "high patellofemoral compression at deep knee flexion"),
         ("deep leg press", "knee flexion beyond comfortable range under load"),
     ],
+    # A symptom, not a diagnosis. Every other key here names something a
+    # clinician has already identified, so a person reporting pain nobody has
+    # examined got no exclusions at all and a line saying nothing was excluded.
+    # That is a worse answer than a precaution: the exclusions cost a few
+    # movements for a few weeks, and loading a knee that turns out to be
+    # structurally damaged does not come back.
+    "knee pain": [
+        ("sissy squat", "high compression at deep knee flexion"),
+        ("deep leg press", "knee flexion beyond comfortable range under load"),
+        ("barbell back squat", "loads the knee through full range before the "
+                               "pain has been explained"),
+        ("leg extension", "resistance applied at the knee itself, through the "
+                          "range where the pain is reported"),
+        ("high impact jumping", "repeated impact on a joint that already hurts"),
+    ],
     "hip impingement": [
         ("deep leg press", "hip flexion past the point of impingement"),
         ("deep squat", "hip flexion past the point of impingement"),
@@ -894,6 +926,17 @@ def banned_movements(p):
             uniq.append((m, why))
             seen.add(m)
     return uniq
+
+
+# Keys above that name a symptom rather than something a clinician has
+# identified. They exclude movements, and they still produce a referral,
+# because an exclusion list is a holding position and not an answer.
+PRECAUTIONARY_INJURIES = ("knee pain",)
+
+
+def undiagnosed_injuries(p):
+    return [i for i in p.get("injuries", [])
+            if any(k in str(i).lower() for k in PRECAUTIONARY_INJURIES)]
 
 
 def unmapped_injuries(p):
@@ -933,13 +976,27 @@ def micronutrient_flags(pattern_tags):
 def refer_out(p):
     out = []
     if p.get("chest_tissue_unassessed"):
-        out.append("Male chest tissue is either subcutaneous fat, which responds "
-                   "to a deficit, or glandular, which does not respond at any "
-                   "body fat level. A clinician distinguishes them by "
-                   "examination. Establish which before setting a goal on it.")
+        # The earlier wording said glandular tissue "does not respond at any
+        # body fat level", which reads as nothing can be done about it. Fat
+        # loss is what it does not respond to. Whether anything else helps
+        # depends on how long it has been there, and that is not a question
+        # this engine can answer.
+        out.append("Male chest tissue is either subcutaneous fat, which "
+                   "responds to a deficit, or glandular, which does not reduce "
+                   "with fat loss however lean you get. A clinician "
+                   "distinguishes them by examination, and the options for "
+                   "glandular tissue depend on how long it has been present, "
+                   "so an early examination is worth more than a later one. "
+                   "Establish which it is before setting a goal on it.")
     if p.get("sleep_h", 7) < 6:
         out.append("Under 6 h of sleep is a medical question before it is a "
                    "training one. No diet compensates for it.")
+    for inj in undiagnosed_injuries(p):
+        out.append(f"'{inj}' describes a symptom, not a diagnosis. The "
+                   f"movements that load it have been held back as a "
+                   f"precaution, which is a holding position and not a "
+                   f"finding. Get it examined, and treat the exclusions as "
+                   f"lasting until someone has.")
     for inj in unmapped_injuries(p):
         out.append(f"'{inj}' is not in the injury map, so nothing was excluded "
                    f"for it. Have a clinician review the plan.")

@@ -9,6 +9,7 @@ history is evidence about the evidence.
 """
 import json, os, tempfile, unittest
 import checkin, evidence
+import checkin as C
 
 W = lambda d, kg, done, planned=5, **kw: dict(
     date=d, kg=kg, waist_cm=88.0, sessions_done=done,
@@ -190,3 +191,39 @@ class LoadIsTheOnlyRecordOfProgression(unittest.TestCase):
         for level, _ in checkin.problems(self.ROWS, plan_days=5,
                                          lifts=("incline machine press",)):
             self.assertIn(level, severity.ADVISES)
+
+
+class AnAbsentCountIsNotZero(unittest.TestCase):
+    """The module's rule is that an absent field is absent. `adherence` read
+    sessions_done with a default of 0, so a row carrying a plan of five and no
+    count came out as nought out of five -- the same answer as a week nobody
+    trained, and that is the first row anybody writes."""
+
+    ROW = {"date": "2026-03-09", "kg": 74.5, "waist_cm": 88.0,
+           "sessions_planned": 5}
+
+    def test_a_row_with_no_count_does_not_read_as_zero_sessions(self):
+        done, planned, share = C.adherence([self.ROW])
+        self.assertEqual((done, planned), (0, 0))
+        self.assertIsNone(share)
+
+    def test_it_does_not_trip_the_adherence_floor(self):
+        msgs = " ".join(m for _, m in C.problems([self.ROW], plan_days=5))
+        self.assertNotIn("cannot separate", msgs)
+
+    def test_it_says_adherence_is_unknown_rather_than_low(self):
+        msgs = " ".join(m for _, m in C.problems([self.ROW], plan_days=5))
+        self.assertIn("unknown rather than low", msgs)
+
+    def test_a_recorded_zero_still_counts_as_zero(self):
+        row = dict(self.ROW, sessions_done=0)
+        done, planned, share = C.adherence([row])
+        self.assertEqual((done, planned, share), (0, 5, 0.0))
+        msgs = " ".join(m for _, m in C.problems([row], plan_days=5))
+        self.assertIn("cannot separate", msgs)
+
+    def test_an_unknown_week_is_not_evidence_that_lifts_were_tested(self):
+        rows = [dict(self.ROW, date="2026-11-22", lifts={"leg press": 200.0}),
+                dict(self.ROW, lifts={"leg press": 200.0})]
+        msgs = " ".join(m for _, m in C.problems(rows, lifts=("leg press",)))
+        self.assertNotIn("did not go up", msgs)

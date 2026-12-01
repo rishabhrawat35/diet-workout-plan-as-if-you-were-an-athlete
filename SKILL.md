@@ -62,7 +62,13 @@ the hormone section says and whether the iron flag applies.
 
 **Training.** Days a week they will actually train, minutes per session, how
 busy the gym is (empty, shared, busy), what equipment it actually has, any
-injuries with what aggravates them.
+injuries with what aggravates them. Write pain nobody has examined as pain,
+not as the condition it resembles: "knee pain on loaded knee flexion and
+extension, intermittent, not examined" rather than anything ending in
+"syndrome". The injury map has a `knee pain` key that holds the movements
+loading it and still issues the referral, so the honest wording gets both the
+precaution and the instruction to go and find out. Naming a diagnosis the
+person does not have gets the exclusions and loses the referral.
 
 **What they are training for.** Ask openly, not as a menu: what do they want out
 of this? Then write down what they say as goals. There are four kinds the engine
@@ -103,7 +109,15 @@ meal and eating it, which protein sources are allowed, how much fat goes into
 their cooking (measured, light, typical home, heavy), how many times a day they
 will actually eat.
 
-**Life.** Job type, daily step count.
+**Life.** Job type, daily step count, and everything they do outside the gym
+with how long and how often. For each one, ask whether they were already doing
+it when their maintenance calories were measured. An activity inside the
+measurement is written with `"already_measured": true` and costs nothing, and
+one they are starting now is written without it and gets priced. Do not solve
+this by leaving the activity out: the field also counts the weekly aerobic
+minutes against the 150 minute public-health floor, so dropping a walk
+somebody still takes every day fixes the double-count and reports their weekly
+aerobic minutes as zero in the same edit.
 
 If they answer "whatever you think" to one of these, ask again with concrete
 options. A guessed field is a silent error that surfaces weeks later.
@@ -240,6 +254,14 @@ which before changing the programme.
   building new. Name which one is on offer.
 - **Some things a plan cannot fix.** `physio.py` returns referrals. Pass them on
   rather than planning around them.
+- **A symptom is not a diagnosis, and neither is nothing.** Every key in the
+  injury map named something a clinician had already identified, so a person
+  reporting pain nobody had examined got no exclusions and a line saying
+  nothing was excluded for it. `PRECAUTIONARY_INJURIES` names the keys that
+  describe a symptom: they hold the movements that load it and they still
+  refer out. Holding a few movements for a few weeks is recoverable and
+  loading a joint that turns out to be damaged is not, which is the same
+  reasoning as a `severe` bound.
 - **A number has to say where it came from.** Any threshold you add to
   `physio.py`, `coherence.py` or `checkin.py` needs an entry in `evidence.py`
   giving its tier, its source and the population it was measured on, or an

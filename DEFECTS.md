@@ -756,3 +756,50 @@ checking is not a check. It is an explicit field now.
   told the reader one line a week was the whole record.
 - The intake floor sentence told a 72-year-old woman the floor protects
   "androgen output".
+
+## Three fields that each did two jobs
+
+These came out of applying the engine to a real second cycle rather than a
+first build, and all three are the same shape: one field answering two
+questions, so a correct edit for one question produced a false answer to the
+other.
+
+**`activities` priced energy and counted aerobic minutes.** The rule was that
+with a measured maintenance figure the list holds only what has been added
+since measuring, so an activity already inside the measurement had to be
+deleted. Deleting it was right for the calorie total and wrong for everything
+else: the same list is what `aerobic_minutes` reads against the 150 minute
+public-health floor, and it is what the document prints as the instructions to
+keep following. Removing a daily walk somebody still takes stopped
+double-charging it and reported their weekly aerobic minutes as zero in the
+same edit. Entries now carry `already_measured`, which prices them at zero and
+leaves them in the list.
+
+**The injury map held diagnoses, so a symptom got nothing.** Every key named
+something a clinician had already identified. Someone reporting pain nobody has
+examined matched no key, so `banned_movements` returned nothing for it and
+`refer_out` printed a line saying nothing was excluded. That line is the worst
+of the three available answers: it neither protects the joint nor asks a
+question. `PRECAUTIONARY_INJURIES` marks the keys that describe a symptom
+rather than a finding -- `knee pain` is the first -- and those hold the
+movements that load the joint while still referring out. The reasoning is the
+`harm="severe"` reasoning: a few weeks without leg extension is recoverable and
+loading a damaged joint is not.
+
+**`sessions_done` absent read as zero.** `checkin.py` opens by saying that
+absent fields are absent and not zero, and then `adherence` read the session
+count with a default of 0. A row carrying a plan of five sessions and no count
+came out as nought out of five, which tripped the adherence floor and made the
+engine refuse to read the weight -- the same answer it gives someone who
+trained not at all. That is the most likely first row anyone ever writes,
+because the week before the first check-in is the week nobody was counting.
+Rows without a count are now excluded from both sums and reported as unknown
+adherence, which is a different thing from low, and a stalled lift is only
+reported when adherence is known to be at or above the floor rather than
+whenever it could not be computed.
+
+Also fixed here: the chest referral said glandular tissue "does not respond at
+any body fat level", which a reader takes as untreatable. Fat loss is what it
+does not respond to. It now says that, says the options depend on how long the
+tissue has been present, and says an early examination is worth more than a
+late one.

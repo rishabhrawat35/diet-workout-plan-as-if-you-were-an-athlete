@@ -72,7 +72,7 @@ NARRATED = {
     "life_stage_stop", "micronutrient_flags", "hormone_factors",
     "energy_availability", "fat_free_mass_kg", "activity_kcal",
     "aerobic_minutes",
-    "unmapped_injuries", "refer_out", "distribution_ok",
+    "unmapped_injuries", "undiagnosed_injuries", "refer_out", "distribution_ok",
 }
 
 
@@ -215,6 +215,14 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
             "You reported no injuries, so no movement was removed from the plan.",
             "Not silence. A plan that excluded nothing should say so.",
             "physio.banned_movements")
+    for inj in physio.undiagnosed_injuries(p):
+        add("Injuries", f"'{inj}' was treated as a precaution",
+            "It names a symptom rather than a diagnosis, so the movements that "
+            "load it were held back without anything having been established.",
+            "The exclusions are a holding position and last until it is "
+            "examined. Loading a joint that turns out to be damaged is not "
+            "recoverable; a few weeks without those movements is.",
+            "physio.undiagnosed_injuries")
     for inj in physio.unmapped_injuries(p):
         add("Injuries", f"'{inj}' was not planned around",
             "It is not in the injury map, so no movement was excluded for it.",

@@ -118,6 +118,49 @@ class Energy(unittest.TestCase):
         self.assertGreaterEqual(gap * 9 * 2, 100, "the error that was missed was ~210 kcal")
 
 
+class ActivityAlreadyInTheMeasurement(unittest.TestCase):
+    """The field prices energy and counts aerobic minutes. Deleting an entry to
+    fix the first breaks the second: someone who walks every day comes out at
+    zero aerobic minutes against a 150 minute floor."""
+
+    ACTS = {"walking, brisk": {"met": 4.3, "aerobic": True, "in_steps": True,
+                               "aggravates": []}}
+
+    def walker(self, **kw):
+        a = dict(do="walking, brisk", minutes=30, times=7)
+        a.update(kw)
+        return person(activities=[a], measured_tdee_kcal=2192)
+
+    def test_an_already_measured_activity_is_priced_at_zero(self):
+        self.assertEqual(
+            P.activity_kcal(self.walker(already_measured=True), self.ACTS), 0.0)
+
+    def test_an_added_activity_is_priced(self):
+        self.assertGreater(P.activity_kcal(self.walker(), self.ACTS), 100)
+
+    def test_it_still_counts_towards_the_aerobic_floor(self):
+        mins = P.aerobic_minutes(self.walker(already_measured=True), self.ACTS)
+        self.assertEqual(mins, 210)
+        self.assertGreaterEqual(mins, P.AEROBIC_FLOOR_MIN)
+
+    def test_the_flag_does_nothing_without_a_measured_figure(self):
+        """With no measurement there is no figure for the activity to be inside
+        of, and the in_steps rule is what applies."""
+        p = self.walker(already_measured=True)
+        p.pop("measured_tdee_kcal")
+        self.assertEqual(P.activity_kcal(p, self.ACTS), 0.0)
+        p2 = dict(p, activities=[dict(p["activities"][0], do="stair climbing")])
+        acts = dict(self.ACTS, **{"stair climbing": {"met": 8.8, "aerobic": True,
+                                                     "aggravates": []}})
+        self.assertGreater(P.activity_kcal(p2, acts), 0)
+
+    def test_the_tdee_drops_by_the_amount_it_was_double_counting(self):
+        base = P.tdee(self.walker(), self.ACTS)
+        fixed = P.tdee(self.walker(already_measured=True), self.ACTS)
+        self.assertEqual(round(fixed), 2192)
+        self.assertGreater(base - fixed, 100)
+
+
 class Protein(unittest.TestCase):
     def test_deficit_floor_meets_the_breakpoint(self):
         self.assertAlmostEqual(P.protein_target_g(person(), True)[0] / 80, 1.9, places=2)
@@ -153,6 +196,32 @@ class Injuries(unittest.TestCase):
         p = person(injuries=["torn meniscus"])
         self.assertEqual(P.banned_movements(p), [])
         self.assertTrue(any("torn meniscus" in r for r in P.refer_out(p)))
+
+    def test_undiagnosed_pain_excludes_and_still_refers(self):
+        """Every other key in the map names a diagnosis, so someone reporting
+        pain nobody has examined got no exclusions and a line telling them so.
+        It now gets both: the movements are held, and the referral stands."""
+        p = person(injuries=["knee pain under load, undiagnosed"])
+        m = [x for x, _ in P.banned_movements(p)]
+        self.assertIn("leg extension", m)
+        self.assertIn("deep leg press", m)
+        self.assertTrue(any("symptom, not a diagnosis" in r
+                            for r in P.refer_out(p)))
+
+    def test_a_diagnosis_is_not_told_to_go_and_get_diagnosed(self):
+        p = person(injuries=["patellofemoral pain syndrome, diagnosed 2024"])
+        self.assertIn("sissy squat", [x for x, _ in P.banned_movements(p)])
+        self.assertFalse(any("symptom, not a diagnosis" in r
+                             for r in P.refer_out(p)))
+
+    def test_the_chest_referral_does_not_say_nothing_can_be_done(self):
+        """It said glandular tissue "does not respond at any body fat level",
+        which a reader takes as untreatable. Fat loss is what it does not
+        respond to."""
+        r = " ".join(P.refer_out(person(chest_tissue_unassessed=True)))
+        self.assertIn("does not reduce with fat loss", r)
+        self.assertNotIn("does not respond at any body fat level", r)
+        self.assertIn("examination", r)
 
 
 class Refusals(unittest.TestCase):
