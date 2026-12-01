@@ -28,7 +28,15 @@ FREQ_EXEMPT = {"biceps", "triceps", "core", "delts"}
 # row then summing is not the same as summing then rounding.
 PRINTED_KCAL_SLACK = 1.5
 PRINTED_PROTEIN_SLACK_G = 0.25
-MACRO_SUM_SLACK_KCAL = 25
+# Removed: a day-level reconciliation of macros against the calorie total at 4,
+# 9 and 4 calories a gram, raised at ENERGY severity, which blocked. Both sides
+# were summed over the same foods by the same code, so the only thing that could
+# ever make them differ was the Atwater factor each reference figure was
+# computed with. It could not catch an authoring error and it did block a day
+# that contained enough almonds, walnuts, peanuts, dates or tofu, where the
+# obvious way to satisfy it was to take the food out. The check now lives in
+# nutrition.energy_inconsistent, one ingredient at a time, where a disagreement
+# means the table is wrong.
 SESSION_GRACE_MIN = 5
 
 level_for = evidence.level_for
@@ -55,6 +63,18 @@ def load_foods(path, ingredients=None):
     if ingredients is None:
         ingredients = os.path.join(here, INGREDIENTS)
     ing = nutrition.load_ingredients(ingredients)
+    # Checked here rather than inside run(), so no caller can load a bad table
+    # and not check it. A listed energy that does not follow from the listed
+    # macros is a typo in the table, and every plan built on it is wrong by
+    # that amount, so it raises the way check_activities does: nothing
+    # downstream can be right about it.
+    bad = nutrition.energy_inconsistent(ing)
+    if bad:
+        raise ValueError(
+            "the ingredient table does not add up: "
+            + "; ".join(f"{n} lists {k} calories per 100 g and its macros come "
+                        f"to {c}" for n, k, c in bad)
+            + ". One of the two figures is wrong in each case.")
     foods = {k: v for k, v in load(path).items() if not k.startswith("_")}
     return nutrition.resolve(foods, ing), ing
 
@@ -99,9 +119,9 @@ def week_problems(p, week, lib, label="", full_volume=True):
                 if s2 not in seen:
                     freq[s2] = freq.get(s2, 0) + 1; seen.add(s2)
             # A muscle a reader names is one bucket. For calves that covers
-            # three muscles trained in different knee positions, and for chest
-            # a part they can see the difference in, so an exercise may declare
-            # which region of it the set lands on.
+            # the gastrocnemius and the soleus, trained in different knee
+            # positions, and for chest a part they can see the difference in,
+            # so an exercise may declare which region of it the set lands on.
             spec = lib.get(e["name"], {})
             r = spec.get("region")
             if r:
@@ -289,6 +309,20 @@ def run(p, plan, foods, lib, acts=None, history=()):
                                        full_volume=False)
         v += ov
 
+    # A movement with no execution instruction cannot be written down properly.
+    # The sets-and-reps table says what to do and never how, so a plan that
+    # caps the depth of a leg press for a knee had nowhere to say so. The
+    # instruction lives on the movement in the library, which is why this is a
+    # data error rather than an authoring one.
+    silent = sorted({e["name"] for exs in plan["week"].values() for e in exs
+                     if not lib.get(e["name"], {}).get("how")})
+    if silent:
+        v.append(("refusal", "No execution instruction for: "
+                             + ", ".join(silent)
+                             + ". Add a 'how' to each in the exercise library, "
+                               "saying the range, tempo or depth that a sets "
+                               "and reps table cannot say."))
+
     # The volume checks read plan["week"]; the calorie arithmetic reads
     # p["days"]. They were never compared, so a five-day plan audited at days=2
     # passed with zero violations while TDEE moved by 531 calories. Above 7 the
@@ -391,8 +425,6 @@ def run(p, plan, foods, lib, acts=None, history=()):
             v.append((level_for("fibre_target_g"),
                       f"{label}: fibre {fib:.0f} g under the "
                       f"{physio.fibre_target_g(kcal)} g target."))
-        if abs(prot * 4 + fat * 9 + carb * 4 - kcal) > MACRO_SUM_SLACK_KCAL:
-            v.append(("energy", f"{label}: macros do not sum to the calorie total."))
         ok, reached, need, d = physio.distribution_ok(per, p)
         if not ok:
             v.append((level_for("distribution_ok"),

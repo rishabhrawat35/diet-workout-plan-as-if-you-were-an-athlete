@@ -438,5 +438,24 @@
     "tags": [
       "yeast"
     ]
+  },
+  "raw tofu": {
+    "unit": "g",
+    "derived_from": [
+      [
+        "tofu, firm",
+        1
+      ]
+    ],
+    "role": "wet",
+    "cuisine": [
+      "indian"
+    ],
+    "palatability": 4,
+    "tags": [
+      "soy",
+      "perishable"
+    ],
+    "made_of": "raw firm tofu, weighed before anything is done to it"
   }
 }

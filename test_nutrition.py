@@ -131,3 +131,54 @@ class IngredientArithmetic(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheTableHasToAddUp(unittest.TestCase):
+    """A day-level reconciliation of macros against the calorie total used to
+    block at ENERGY severity. Both sides were summed over the same foods by the
+    same code, so the only thing that could make them differ was the Atwater
+    factor each reference figure was computed with -- it could not catch a
+    typo, and it did block a day holding enough almonds, walnuts or tofu."""
+
+    def table(self, **kw):
+        t = {"almonds": {"per": [579, 21.2, 49.9, 21.6, 12.5], "source": "x"},
+             "dates": {"per": [282, 2.5, 0.4, 75.0, 8.0], "source": "x"},
+             "tofu, firm": {"per": [144, 17.3, 8.7, 2.8, 2.3], "source": "x"}}
+        t.update(kw)
+        return t
+
+    def test_the_real_table_passes(self):
+        ing = nutrition.load_ingredients(
+            os.path.join(HERE, "data/ingredients.json"))
+        self.assertEqual(nutrition.energy_inconsistent(ing), [])
+
+    def test_atwater_specific_figures_are_not_errors(self):
+        """Nuts come out about 7 per cent below 4/9/4 and dates about 11,
+        because the factors reference tables use are specific to the food."""
+        self.assertEqual(nutrition.energy_inconsistent(self.table()), [])
+
+    def test_a_transposed_fat_column_is_caught(self):
+        bad = self.table(**{"cooking oil": {"per": [884, 0, 10.0, 0],
+                                            "source": "x"}})
+        names = [n for n, _, _ in nutrition.energy_inconsistent(bad)]
+        self.assertIn("cooking oil", names)
+
+    def test_a_small_figure_is_not_judged_by_a_percentage_of_itself(self):
+        """Five per cent of 25 calories is one calorie, which rounding alone
+        can produce, so the allowance has a floor in calories."""
+        bad = self.table(**{"cucumber": {"per": [15, 0.7, 0.1, 3.6],
+                                         "source": "x"}})
+        self.assertEqual(nutrition.energy_inconsistent(bad), [])
+
+    def test_a_bad_table_stops_the_load_rather_than_being_reported(self):
+        import audit, tempfile, json as _json
+        ing = _json.load(open(os.path.join(HERE, "data/ingredients.json")))
+        ing["cooking oil"]["per"][2] = 10.0
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            _json.dump(ing, fh)
+            path = fh.name
+        with self.assertRaises(ValueError) as e:
+            audit.load_foods(os.path.join(HERE, "data/foods-india-egg-dairy.json"),
+                             path)
+        self.assertIn("does not add up", str(e.exception))
+        os.unlink(path)

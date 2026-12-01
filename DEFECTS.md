@@ -853,3 +853,48 @@ It is its own muscle now, with its own bound, and what links it to the calf is
 `BALANCE_PAIRS` at the pattern level, which is where the relationship actually
 lives. The two library movements that declared it as a region now declare it as
 a muscle.
+
+## A sets-and-reps table cannot say how
+
+Every exercise in the plan had a name, a set count and a rep range, and nothing
+else. For most movements that is enough. For the two that mattered most in a
+plan built around an unexamined knee -- how deep the leg press goes, and where
+the calf raise pauses and how slowly it lowers -- there was nowhere to put the
+instruction. The engine could hold a movement back for an injury and had no way
+to state how to perform the ones it kept.
+
+The instruction belongs to the movement, not to one person's plan, so it is a
+`how` field on each of the 43 entries in the exercise library, beside the
+pattern and the equipment. The audit refuses a plan containing a movement
+without one, the document prints a row for each, and a test asserts no `how`
+restates a set or rep count, because the field exists to say what the table
+cannot. Putting it on the plan instead would have let a depth limit for a knee
+stay behind after the exercise it belonged to was swapped out.
+
+## A check whose two sides came from the same place
+
+A day's macros were reconciled against its calorie total at 4, 9 and 4 calories
+a gram, with a 25 calorie allowance, raised at ENERGY severity, which blocks.
+
+Both sides were summed over the same foods by the same code. The only thing
+that could ever make them differ is the Atwater factor each reference figure
+was computed with: tables use factors specific to the food, and nuts come out
+about 7 per cent below 4/9/4, dates about 11, tofu about 10, because their fat
+and protein are incompletely absorbed. So the check could not catch an
+authoring error, which is the only error it was written for, and it did block
+a day that contained enough almonds, walnuts, peanuts, dates or tofu. The
+obvious way to satisfy it was to remove the food.
+
+It was found by adding tofu to a plan, for a reader who had changed what he
+eats, and watching a working plan start failing at a blocking severity.
+
+The concept is worth keeping at the level where a disagreement means something.
+`nutrition.energy_inconsistent` compares one ingredient's listed energy with
+its own macros, against a tolerance that is a share rather than a flat number
+of calories, and `load_foods` raises on failure so that no caller can load a
+table without checking it. Fifteen per cent passes every reference figure in
+the table and still catches an ingredient entered with the wrong fat column,
+which is the error worth catching, because fat is 9 and everything else is 4.
+
+Adding `nutrition.py` to the registry's module list then found two more
+functions in it that nothing classified.

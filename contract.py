@@ -34,6 +34,13 @@ ALL = {
     "split":          "Which muscles are trained on which day.",
     "volume":         "Weekly sets per muscle.",
     "exercises":      "Every exercise with sets, reps and the order performed.",
+    # Required rather than optional, and for the reason this whole file exists.
+    # The two instructions most likely to matter in a plan built around an
+    # injury -- how deep the leg press goes, where the calf raise pauses -- had
+    # nowhere to live. A sets-and-reps table says what to do and never how, so
+    # the engine could hold a movement back for a knee and had no way to say
+    # how to perform the movements it kept.
+    "execution":      "How each exercise is performed where the standard matters: range, tempo, depth limits.",
     "warmup":         "How to warm up before the first working set.",
     "progression":    "The rule for when load or reps go up.",
     "proximity":      "How close to failure each set is taken.",

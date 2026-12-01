@@ -16,7 +16,7 @@ plan is the first test below.
     python3 -m unittest test_gate -v
 """
 import copy, json, os, unittest
-import audit, severity, physio
+import audit, severity, physio, render
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -598,3 +598,42 @@ class ThePrintedFloorIsTheEnforcedFloor(unittest.TestCase):
         self.assertGreater(physio.lowest_intake_kcal(p), point,
                            "the precautionary end is the higher floor")
 
+
+
+class EveryMovementSaysHowItIsPerformed(unittest.TestCase):
+    """A sets-and-reps table says what to do and never how. A plan that caps
+    the depth of a leg press for a knee, or asks for a pause at the top of a
+    calf raise, had nowhere to say so, and the knee is the case where the how
+    is the whole instruction."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def test_the_library_covers_every_movement_in_it(self):
+        silent = [n for n, e in LIB.items() if not e.get("how")]
+        self.assertEqual(silent, [], "movements with no execution instruction")
+
+    def test_a_movement_with_no_instruction_is_refused(self):
+        lib = copy.deepcopy(LIB)
+        name = self.plan["week"][sorted(self.plan["week"])[0]][0]["name"]
+        lib[name].pop("how")
+        v, _ = audit.run(self.p, self.plan, FOODS, lib, ACTS)
+        msg = " ".join(m for k, m in v if k == "refusal")
+        self.assertIn("No execution instruction for", msg)
+        self.assertIn(name, msg)
+
+    def test_the_document_carries_one_line_per_movement(self):
+        doc = render.render(self.p, self.plan, FOODS, LIB, ACTS)
+        names = {e["name"] for exs in self.plan["week"].values() for e in exs}
+        for n in names:
+            self.assertIn(f"| {n} | {LIB[n]['how']} |", doc,
+                          f"{n} has no row in the execution table")
+
+    def test_the_instruction_is_not_a_restatement_of_sets_and_reps(self):
+        """It exists to say what the table cannot: range, tempo, depth,
+        position. An instruction that only names a set count is noise."""
+        import re
+        for n, e in LIB.items():
+            self.assertFalse(re.search(r"\b\d+\s*(sets?|reps?)\b", e["how"]),
+                             f"{n} restates sets or reps: {e['how']}")

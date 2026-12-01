@@ -12,7 +12,8 @@
       "incline DB press",
       "incline machine press"
     ],
-    "region": "upper chest"
+    "region": "upper chest",
+    "how": "Set the bench to 30 degrees and no higher. Lower until the dumbbells are level with the chest, then press without letting them drift towards the feet."
   },
   "incline machine press": {
     "pattern": "horizontal_push",
@@ -22,7 +23,8 @@
       "elbow_extension"
     ],
     "tolerability": 4,
-    "region": "upper chest"
+    "region": "upper chest",
+    "how": "Keep the shoulder blades flat against the pad. Stop the handles level with the chest rather than letting them touch it."
   },
   "flat dumbbell press": {
     "pattern": "horizontal_push",
@@ -32,7 +34,8 @@
       "elbow_extension"
     ],
     "tolerability": 4,
-    "region": "mid chest"
+    "region": "mid chest",
+    "how": "Lower until the upper arms are level with the torso. Keep the wrists stacked over the elbows."
   },
   "cable fly low to high": {
     "pattern": "horizontal_push",
@@ -40,49 +43,56 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 4,
-    "region": "upper chest"
+    "region": "upper chest",
+    "how": "Start with the hands at hip height and finish with them level with the collarbone. The elbows stay slightly bent and the angle does not change through the rep."
   },
   "leg press": {
     "pattern": "knee_extension",
     "equipment": "leg press",
     "load_class": "heavy",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Stop where the knees reach a right angle. Going deeper loads the knee at the angle that hurts and the hip past where most people can hold position."
   },
   "bulgarian split squat": {
     "pattern": "knee_extension",
     "equipment": "adjustable bench",
     "load_class": "heavy",
     "uses": [],
-    "tolerability": 2
+    "tolerability": 2,
+    "how": "Front shin vertical at the bottom. Go only as deep as the front knee stays behind the toes without pain, and hold a dumbbell in each hand rather than on the back."
   },
   "leg extension": {
     "pattern": "knee_extension",
     "equipment": "leg extension machine",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Stop short of locking the knee straight. Lower over three seconds."
   },
   "romanian deadlift, dumbbells": {
     "pattern": "hip_hinge",
     "equipment": "dumbbells",
     "load_class": "heavy",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Push the hips back with a flat back. Stop where the hamstrings stop stretching, usually mid-shin, and stand up by driving the hips forward rather than pulling with the back."
   },
   "hip thrust": {
     "pattern": "hip_extension",
     "equipment": "adjustable bench",
     "load_class": "heavy",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Finish with the hips level with the knees and the ribs down. Do not arch the lower back to get higher."
   },
   "seated leg curl": {
     "pattern": "knee_flexion",
     "equipment": "leg curl machine",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Curl until the knee is fully bent and lower over three seconds. The hips stay against the pad."
   },
   "chest supported row": {
     "pattern": "horizontal_pull",
@@ -96,7 +106,8 @@
       "chest supported row",
       "cable row",
       "DB row"
-    ]
+    ],
+    "how": "Chest stays on the pad. Pull the elbows past the ribs and hold for one second before lowering."
   },
   "lat pulldown": {
     "pattern": "vertical_pull",
@@ -105,7 +116,8 @@
     "uses": [
       "elbow_flexion"
     ],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Pull the bar to the collarbone with the chest lifted. Do not lean back to finish the rep."
   },
   "cable row": {
     "pattern": "horizontal_pull",
@@ -114,21 +126,24 @@
     "uses": [
       "elbow_flexion"
     ],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Sit upright with a flat back. Pull to the navel, hold one second, and let the arms straighten fully before the next rep."
   },
   "face pull": {
     "pattern": "rear_delt",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Pull the rope towards the eyes with the elbows high. Finish with the knuckles beside the ears."
   },
   "lateral raise": {
     "pattern": "lateral_delt",
     "equipment": "dumbbells",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Lead with the elbows to shoulder height and no higher. Lower over two seconds rather than dropping."
   },
   "standing calf raise": {
     "pattern": "plantarflexion",
@@ -136,7 +151,8 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 3,
-    "region": "gastrocnemius"
+    "region": "gastrocnemius",
+    "how": "Pause one second at the top with the heels as high as they go, then lower over three seconds until the stretch is felt. Cut the weight until both ends of that are possible."
   },
   "seated calf raise": {
     "pattern": "plantarflexion_bent",
@@ -144,7 +160,8 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 3,
-    "region": "soleus"
+    "region": "soleus",
+    "how": "Same one-second pause at the top and the same three-second lowering. The knee stays bent throughout; straightening it turns this into the standing version and trains a different muscle."
   },
   "leg press calf press": {
     "pattern": "plantarflexion",
@@ -152,35 +169,40 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 3,
-    "region": "gastrocnemius"
+    "region": "gastrocnemius",
+    "how": "Only the forefoot on the platform. Pause one second at full extension and lower until the ankle stops moving."
   },
   "cable curl": {
     "pattern": "elbow_flexion",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Elbows stay beside the ribs. Straighten the arm fully at the bottom of every rep."
   },
   "cable triceps pushdown": {
     "pattern": "elbow_extension",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Upper arms stay still beside the ribs and only the forearm moves. Straighten fully and hold for one second."
   },
   "dead bug": {
     "pattern": "anti_extension",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Lower one arm and the opposite leg slowly with the lower back flat on the floor throughout. If the back lifts, shorten the reach."
   },
   "90/90 hip switch": {
     "pattern": "hip_mobility",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Sit with both knees bent at right angles and rotate the knees from one side to the other without using the hands. Move slowly and stop where it stops being comfortable."
   },
   "single-leg calf raise, dumbbell": {
     "pattern": "plantarflexion",
@@ -188,7 +210,8 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 4,
-    "region": "gastrocnemius"
+    "region": "gastrocnemius",
+    "how": "Hold something for balance with one hand and the dumbbell in the other. Pause one second at the top, lower over three seconds."
   },
   "calf raise off a step, slow eccentric": {
     "pattern": "plantarflexion",
@@ -196,7 +219,8 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 4,
-    "region": "gastrocnemius"
+    "region": "gastrocnemius",
+    "how": "Forefoot on the step with the heel free. Rise to the top, pause one second, then lower over four seconds until the heel is below the step."
   },
   "single-leg leg press calf press": {
     "pattern": "plantarflexion",
@@ -204,7 +228,8 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 3,
-    "region": "gastrocnemius"
+    "region": "gastrocnemius",
+    "how": "One forefoot on the platform, the other foot off. Pause one second at full extension."
   },
   "seated calf raise, dumbbell on the knee": {
     "pattern": "plantarflexion_bent",
@@ -212,125 +237,143 @@
     "load_class": "isolation",
     "uses": [],
     "tolerability": 3,
-    "region": "soleus"
+    "region": "soleus",
+    "how": "Dumbbell on the thigh just above the knee, forefoot on a block. Pause one second at the top and lower over three seconds."
   },
   "overhead cable triceps extension": {
     "pattern": "elbow_extension",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Upper arms stay beside the head and only the forearms move. Straighten fully without the elbows flaring out."
   },
   "dumbbell skullcrusher": {
     "pattern": "elbow_extension",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Upper arms vertical and still. Lower to beside the ears, not to the forehead."
   },
   "incline dumbbell curl": {
     "pattern": "elbow_flexion",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Back flat on the incline, upper arms hanging. Let the arm straighten fully at the bottom."
   },
   "hammer curl, dumbbells": {
     "pattern": "elbow_flexion",
     "equipment": "dumbbells",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Palms face each other throughout. Elbows stay beside the ribs and the arm straightens fully at the bottom."
   },
   "dumbbell glute bridge": {
     "pattern": "hip_extension",
     "equipment": "dumbbells",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Heels close to the hips. Finish with the hips level with the knees and the ribs down."
   },
   "reverse lunge, dumbbells": {
     "pattern": "knee_extension",
     "equipment": "dumbbells",
     "load_class": "heavy",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Step back, lower until the back knee is just off the floor, and push through the front heel to return. The front shin stays vertical."
   },
   "standing toe raise": {
     "pattern": "dorsiflexion",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Heels on the floor, lift the forefeet as high as they go, hold one second, lower slowly. Lean against a wall if balance is the limit."
   },
   "seated toe raise, dumbbell on the foot": {
     "pattern": "dorsiflexion",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Dumbbell resting on the forefoot, heel on the floor. Lift the forefoot through its full range, hold one second, lower over three seconds."
   },
   "pallof press": {
     "pattern": "anti_rotation",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Stand side-on to the cable and press the handle straight out from the chest without letting the torso turn. The work is in not rotating."
   },
   "side plank": {
     "pattern": "anti_lateral_flexion",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Elbow under the shoulder, hips lifted so the body is in one line. Stop the set when the hips start to drop rather than holding through it."
   },
   "suitcase carry, dumbbell": {
     "pattern": "anti_lateral_flexion",
     "equipment": "dumbbells",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "One dumbbell in one hand, walk with the shoulders level and the ribs down. Do not lean away from the weight."
   },
   "back extension on a bench": {
     "pattern": "lumbar_extension",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Lift until the body is in one straight line and stop there. Do not arch past it. Bodyweight only until twenty slow reps are easy."
   },
   "bird dog": {
     "pattern": "anti_extension",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Extend one arm and the opposite leg with the back still and level. Hold three seconds at the top of each rep."
   },
   "half-kneeling hip flexor stretch": {
     "pattern": "hip_mobility",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Back knee down, ribs down, squeeze the glute on the back leg and shift the hips forward until the front of the hip stretches. Hold thirty seconds a side."
   },
   "standing cable hip abduction": {
     "pattern": "hip_abduction",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Cable at the ankle, hold something for balance, and take the leg out to the side without leaning the torso."
   },
   "cable lateral raise": {
     "pattern": "lateral_delt",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "how": "Cable behind the body, lead with the elbow to shoulder height and no higher. Lower over two seconds."
   },
   "incline dumbbell lateral raise": {
     "pattern": "lateral_delt",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "how": "Lie side-on against an incline bench and raise the dumbbell to shoulder height. The bench stops the body swinging."
   }
 }

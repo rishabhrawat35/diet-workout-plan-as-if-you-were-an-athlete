@@ -109,6 +109,18 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
             pair = f" (alternate with {e['pair']})" if e.get("pair") else ""
             w(f"| {day if i == 0 else ''} | {e['name']}{pair} | {e['sets']} | {e['reps']} |")
     w("")
+    # The instruction belongs to the movement, not to one person's plan, so it
+    # lives in the exercise library beside the pattern and the equipment. A
+    # sets-and-reps table says what to do and never how, and for a movement
+    # limited for an injury the how is the part that matters.
+    mark("execution")
+    w("## How to perform them")
+    w("")
+    w("| Exercise | How |")
+    w("|---|---|")
+    for name in sorted({e["name"] for exs in plan["week"].values() for e in exs}):
+        w(f"| {name} | {lib[name]['how']} |")
+    w("")
     mark("proximity")
     w(plan["proximity"])
     w("")
@@ -306,13 +318,13 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
         w("| Order | Activity | Each session | Times a week | Calories a day |")
         w("|---|---|---|---|---|")
         for i, a in enumerate(acts, 1):
-            lib = ACTS.get(a["do"], {})
+            alib = ACTS.get(a["do"], {})
             one = {"activities": [a], "kg": p["kg"],
                    "measured_tdee_kcal": p.get("measured_tdee_kcal")}
             # Must follow the same rule as physio.activity_kcal, or the
             # document contradicts the number the audit used. It said
             # "already counted" beside a walk the audit had priced at 212.
-            if lib.get("in_steps") and not p.get("measured_tdee_kcal"):
+            if alib.get("in_steps") and not p.get("measured_tdee_kcal"):
                 cost = "already counted in your step total"
             elif p.get("measured_tdee_kcal") and a.get("already_measured"):
                 cost = "already inside your measured maintenance"

@@ -44,6 +44,41 @@ now computed rather than compared, the disagreement has nowhere to live.
 import json
 
 
+# How far an ingredient's own listed energy may sit from its macros reconstructed
+# at 4, 9 and 4 calories a gram.
+#
+# Reference tables compute energy with Atwater factors specific to the food, not
+# the general 4/9/4, and the gap is real and one-directional: nuts come out
+# about 7 per cent low because their fat and protein are incompletely absorbed,
+# dates about 11 per cent, tofu about 10. So the tolerance has to be a share and
+# not a flat number of calories, and a flat number is what the old day-level
+# version of this check used. Fifteen per cent passes every reference figure in
+# the table and still catches an ingredient entered with the wrong fat column,
+# which is the error worth catching, because fat is 9 and everything else is 4.
+ENERGY_RECONSTRUCTION_TOLERANCE = 0.15
+ENERGY_RECONSTRUCTION_FLOOR_KCAL = 25
+
+
+def energy_inconsistent(ing):
+    """Ingredients whose listed energy does not follow from their macros.
+
+    Returns [(name, listed, reconstructed)]. This is a data error in the table,
+    not a problem with anybody's plan, which is why it is checked here against
+    one ingredient at a time rather than against a day's total. A day's total
+    carries one Atwater gap per food in it and nothing else, so checking the
+    total measured how many nuts somebody was eating.
+    """
+    out = []
+    for name, v in ing.items():
+        kcal, prot, fat, carb = v["per"][0], v["per"][1], v["per"][2], v["per"][3]
+        calc = prot * 4 + fat * 9 + carb * 4
+        allowed = max(ENERGY_RECONSTRUCTION_FLOOR_KCAL,
+                      kcal * ENERGY_RECONSTRUCTION_TOLERANCE)
+        if abs(kcal - calc) > allowed:
+            out.append((name, kcal, round(calc, 1)))
+    return out
+
+
 def load_ingredients(path):
     with open(path) as f:
         return {k: v for k, v in json.load(f).items() if not k.startswith("_")}

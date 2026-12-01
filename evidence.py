@@ -968,8 +968,19 @@ NOT_A_THRESHOLD = {
     "PRINTED_KCAL_SLACK": "how far a printed column may differ from the total "
                           "it sums to before it is a contradiction",
     "PRINTED_PROTEIN_SLACK_G": "the same allowance for protein",
-    "MACRO_SUM_SLACK_KCAL": "how far the four-nine-four identity may be out "
-                            "before the macros are said not to sum",
+    "derive": "adds up an ingredient vector; the 100 is a per-100-gram table",
+    "basis": "returns a sentence naming a source, not a number",
+    "energy_inconsistent": "compares an ingredient's listed energy with its own "
+                           "macros; a data check on the table, not a bound on "
+                           "anyone",
+    "ENERGY_RECONSTRUCTION_TOLERANCE": "how far an ingredient's listed energy "
+                                       "may sit from its macros at four, nine "
+                                       "and four; a property of the Atwater "
+                                       "factors reference tables use, not a "
+                                       "bound on anyone",
+    "ENERGY_RECONSTRUCTION_FLOOR_KCAL": "the same allowance in calories, so a "
+                                        "small figure is not judged by a "
+                                        "percentage of itself",
     "SESSION_GRACE_MIN": "how far a session may run over its budget before it "
                          "is reported; the budget itself is the bound",
     "level_for": "reads this registry; sets nothing",

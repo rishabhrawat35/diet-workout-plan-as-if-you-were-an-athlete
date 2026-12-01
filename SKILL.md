@@ -91,8 +91,8 @@ unless something names it; that reasoning was right and the placement was
 wrong, because the budget is per muscle and the dorsiflexion sets came out of
 the calf. It is its own muscle with its own bound, and what links it to the
 calf is `BALANCE_PAIRS` at the pattern level. Write the region when that is
-what they said. "I want bigger calves" and "the lower part of my calf never grows"
-are different goals and the second one is checkable — a calf getting twenty
+what they said. "I want bigger calves" and "the lower part of my calf never
+grows" are different goals and the second one is checkable — a calf getting twenty
 sets a week can be getting all twenty on the gastrocnemius, nothing on the
 soleus and nothing in front of the shin, and a muscle-level tally cannot see
 any of that. Ask which part before writing the muscle. A region named in
@@ -146,6 +146,14 @@ sets rather than rely on a sentence telling the reader to halve them. Each
 override is audited exactly like the full-volume week. A kind with no override
 runs the full-volume week with its calendar instruction applied on top, which
 is the default and is what the document says.
+
+Every movement in `data/` carries a `how`: the range, tempo, depth limit or
+position that a sets-and-reps table cannot state. The audit refuses a plan
+containing a movement without one and the document prints a row for each. Write
+it as what the reader does, not as why: "stop where the knees reach a right
+angle", not "avoid deep knee flexion". It belongs to the movement rather than
+to one person's plan, so a depth limit cannot be left behind when an exercise is
+swapped out, and nothing in it restates a set or rep count.
 
 Each exercise entry may carry a `region`, naming which region of its assigned
 muscle the sets land on. The audit tallies region sets separately from muscle
@@ -267,7 +275,8 @@ which before changing the programme.
   loading a joint that turns out to be damaged is not, which is the same
   reasoning as a `severe` bound.
 - **A number has to say where it came from.** Any threshold you add to
-  `physio.py`, `coherence.py` or `checkin.py` needs an entry in `evidence.py`
+  `physio.py`, `coherence.py`, `checkin.py` or `nutrition.py` needs an entry in
+  `evidence.py`
   giving its tier, its source and the population it was measured on, or an
   entry in `NOT_A_THRESHOLD` saying why it is not one. `test_evidence` fails
   the build otherwise. Write "no identifiable source" when that is the truth —
@@ -283,6 +292,16 @@ which before changing the programme.
   novice. A severe bound is enforced whatever its provenance, and `role` prints
   that it is a precaution. Everything else is enforced only when the evidence
   supports it.
+- **A check whose two sides come from the same place proves nothing.** A
+  day's macros were reconciled against its calorie total at 4, 9 and 4
+  calories a gram, at a severity that blocked. Both sides were summed over the
+  same foods by the same code, so the only thing that could make them differ
+  was the Atwater factor each reference figure was computed with: it could not
+  catch an authoring error, and it did block any day holding enough almonds,
+  walnuts, peanuts, dates or tofu, where the obvious way to satisfy it was to
+  remove the food. The check belongs to one ingredient at a time, where a
+  disagreement means the table is wrong, and `nutrition.energy_inconsistent`
+  raises at load so no caller can skip it.
 - **A tally that is never read is not a check.** The weekly volume lower bound
   was computed and then discarded for the whole life of the file; a muscle
   getting seven sets a week passed silently. Eight checks have now shipped that

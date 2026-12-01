@@ -12,10 +12,10 @@ none, because the document prints it as though it were current.
     python3 -m unittest test_evidence -v
 """
 import re, os, unittest
-import evidence, physio, coherence, checkin, audit, severity
+import evidence, physio, coherence, checkin, audit, severity, nutrition
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODULES = (physio, coherence, checkin, audit)
+MODULES = (physio, coherence, checkin, audit, nutrition)
 TIERS = ("strong", "moderate", "weak")
 FIELDS = ("label", "tier", "source", "population", "estimate",
           "harm", "sourced")
@@ -119,7 +119,8 @@ class TheRegistryCannotFallBehind(unittest.TestCase):
 
     def test_every_function_that_returns_a_number_is_classified(self):
         found = set()
-        for path in ("physio.py", "coherence.py", "checkin.py", "audit.py"):
+        for path in ("physio.py", "coherence.py", "checkin.py", "audit.py",
+                     "nutrition.py"):
             found |= returns_a_number(path)
         missing = found - self.known()
         self.assertEqual(missing, set(),
@@ -133,7 +134,8 @@ class TheRegistryCannotFallBehind(unittest.TestCase):
 
     def test_nothing_is_sourced_that_no_longer_exists(self):
         live = numeric_constants()
-        for path in ("physio.py", "coherence.py", "checkin.py", "audit.py"):
+        for path in ("physio.py", "coherence.py", "checkin.py", "audit.py",
+                     "nutrition.py"):
             live |= returns_a_number(path)
         for mod in MODULES:
             live |= {n for n in vars(mod) if not n.startswith("_")}
