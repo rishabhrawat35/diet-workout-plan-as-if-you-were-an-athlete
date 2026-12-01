@@ -83,11 +83,15 @@ has rules for.
 
 A `size` goal may name a muscle the plan trains or a named region of one.
 `physio.MUSCLE_REGIONS` holds the regions the engine knows: calves splits into
-gastrocnemius, soleus and tibialis anterior; chest into upper chest and mid
-chest. The tibialis anterior is on the front of the shin, not the calf. It is
-filed under calves because it is the opposing side of the same joint, and
-nothing trains it unless something names it. Write the region when that is what
-they said. "I want bigger calves" and "the lower part of my calf never grows"
+gastrocnemius and soleus, chest into upper chest and mid chest. Regions share
+their muscle's weekly set budget, so two names belong in one bucket only when
+they are the same muscle group working the same joint action. The tibialis
+anterior was briefly a region of calves on the reasoning that nothing trains it
+unless something names it; that reasoning was right and the placement was
+wrong, because the budget is per muscle and the dorsiflexion sets came out of
+the calf. It is its own muscle with its own bound, and what links it to the
+calf is `BALANCE_PAIRS` at the pattern level. Write the region when that is
+what they said. "I want bigger calves" and "the lower part of my calf never grows"
 are different goals and the second one is checkable — a calf getting twenty
 sets a week can be getting all twenty on the gastrocnemius, nothing on the
 soleus and nothing in front of the shin, and a muscle-level tally cannot see

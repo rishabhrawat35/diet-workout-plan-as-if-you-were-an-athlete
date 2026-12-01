@@ -356,8 +356,20 @@ def volume_bounds(p):
 # Only the muscles anyone has needed split are here. Delts are not, because the
 # patterns already separate them: lateral_delt and rear_delt are distinct
 # patterns and a set is already counted against one of them.
+# Regions share a muscle's weekly set budget, so two names belong in the same
+# bucket only when they are the same muscle group working the same joint action.
+#
+# The tibialis anterior was filed under calves on the reasoning that a plan
+# which never names it never trains it. That reasoning was right and the
+# placement was wrong: the volume ceiling is per muscle, so six sets of
+# dorsiflexion came out of the gastrocnemius and soleus budget, and a plan
+# already at the 22 set ceiling could not add the movement it was being told it
+# needed without taking it off the muscle it was trying to grow. It is a
+# separate muscle group on the other side of the ankle and it gets its own
+# 10-to-22 budget. What links the two is BALANCE_PAIRS, at the pattern level,
+# which is where the relationship actually lives.
 MUSCLE_REGIONS = {
-    "calves": ("gastrocnemius", "soleus", "tibialis anterior"),
+    "calves": ("gastrocnemius", "soleus"),
     "chest": ("upper chest", "mid chest"),
 }
 

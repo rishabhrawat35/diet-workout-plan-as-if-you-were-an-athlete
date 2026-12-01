@@ -380,9 +380,9 @@ class ADeloadWeekCanBeWrittenDown(unittest.TestCase):
 
 
 class AMuscleCanHaveRegions(unittest.TestCase):
-    """A muscle a reader names was one bucket, and for calves that covered
-    three muscles trained in different knee positions, one of which had no
-    movement in the library at all."""
+    """A muscle a reader names was one bucket, and for calves that covered the
+    gastrocnemius and the soleus, which are trained in different knee
+    positions and which a single tally cannot tell apart."""
 
     def setUp(self):
         self.p = load("profiles/example-a.json")
@@ -425,13 +425,34 @@ class AMuscleCanHaveRegions(unittest.TestCase):
                          " ".join(m for _, m in v))
 
     def test_a_region_goal_is_floored_on_the_region_not_the_muscle(self):
-        """The whole point. A goal on the soleus must not be satisfied by
-        gastrocnemius work."""
-        p = dict(self.p, goals=[{"want": "size", "of": "tibialis anterior"}])
+        """The whole point. A goal on the mid chest must not be satisfied by
+        fourteen sets of incline work."""
+        p = dict(self.p, goals=[{"want": "size", "of": "mid chest"}])
         v, s = self.tallies(profile=p)
-        self.assertEqual(s["regions"].get("tibialis anterior", 0), 0)
+        self.assertEqual(s["sets"]["chest"], 14)
+        self.assertEqual(s["regions"].get("mid chest", 0), 0)
         msg = " ".join(m for _, m in v)
-        self.assertIn("tibialis anterior is a priority with 0.0 sets", msg)
+        self.assertIn("mid chest is a priority with 0.0 sets", msg)
+
+    def test_the_other_side_of_a_joint_does_not_eat_the_muscles_budget(self):
+        """The tibialis anterior was a region of calves, so the sets of
+        dorsiflexion the balance check asks for came out of the gastrocnemius
+        and soleus budget: a plan at the 22 set ceiling could not add the
+        movement it was being told to add without taking it off the muscle it
+        was trying to grow. It is its own muscle with its own bound."""
+        self.assertNotIn("tibialis anterior", physio.regions_of("calves"))
+        self.assertIsNone(physio.muscle_of_region("tibialis anterior"))
+        lo, hi = physio.volume_bounds(self.p)
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"][day].append(dict(name="standing toe raise",
+                                      muscle="tibialis anterior",
+                                      sets=6, reps="12-20"))
+        v, s = self.tallies(plan=plan)
+        self.assertEqual(s["sets"]["calves"], 20, "the calf budget moved")
+        self.assertEqual(s["sets"]["tibialis anterior"], 6)
+        self.assertLessEqual(s["sets"]["calves"], hi)
+        self.assertEqual([m for k, m in v if k == "refusal"], [])
 
     def test_a_goal_naming_nothing_real_is_refused_once_not_twice(self):
         p = dict(self.p, goals=[{"want": "size", "of": "left bicep"}])

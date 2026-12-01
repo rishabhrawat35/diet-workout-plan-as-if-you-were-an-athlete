@@ -261,16 +261,14 @@
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3,
-    "region": "tibialis anterior"
+    "tolerability": 3
   },
   "seated toe raise, dumbbell on the foot": {
     "pattern": "dorsiflexion",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3,
-    "region": "tibialis anterior"
+    "tolerability": 3
   },
   "pallof press": {
     "pattern": "anti_rotation",

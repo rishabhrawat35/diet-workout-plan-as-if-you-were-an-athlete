@@ -834,3 +834,22 @@ broken once before, when resistance training was repriced from 5 METs to 3.5.
 What makes a fraction a fraction is that the ratio is the same for everybody,
 so the test now reads every example profile and asserts the floor-to-
 maintenance ratio moves across them. One profile cannot settle it.
+
+## A region that was not a region
+
+The tibialis anterior was added as a region of calves, on the reasoning that a
+plan which never names it never trains it. The reasoning was right and the
+placement was wrong.
+
+Regions share their muscle's weekly set budget, because the 10-to-22 bound is a
+dose for one muscle group. The tibialis anterior is a different muscle group on
+the other side of the ankle, so the six sets of dorsiflexion that the balance
+check asks for came straight out of the gastrocnemius and soleus allowance. A
+plan already at the 22 set ceiling could not add the movement it was being told
+to add without taking it off the muscle it was trying to grow. Two checks that
+were both right disagreed because the vocabulary put them in one bucket.
+
+It is its own muscle now, with its own bound, and what links it to the calf is
+`BALANCE_PAIRS` at the pattern level, which is where the relationship actually
+lives. The two library movements that declared it as a region now declare it as
+a muscle.
