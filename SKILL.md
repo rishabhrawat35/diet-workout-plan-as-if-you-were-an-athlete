@@ -73,8 +73,9 @@ check-ins are gitignored and stay on their own machine.
 
 ## Step 1 — intake
 
-Ask. Do not guess, and do not fill a gap with a sensible default. Twenty fields
-are required and `audit.py` refuses to run without them. The reason is that the
+Ask. Do not guess, and do not fill a gap with a sensible default. Twenty-six
+fields are required, twenty-three of them for a man, and `audit.py` refuses to
+run without them. The reason is that the
 first version of this engine assumed an ambient temperature, assumed how much
 oil goes into home cooking, and assumed what machines a gym had. Two of those
 were wrong in ways that mattered — one of them by 210 calories a day.
@@ -132,8 +133,9 @@ wrong, because the budget is per muscle and the dorsiflexion sets came out of
 the calf. It is its own muscle with its own bound, and what links it to the
 calf is `BALANCE_PAIRS` at the pattern level. Write the region when that is
 what they said. "I want bigger calves" and "the lower part of my calf never
-grows" are different goals and the second one is checkable — a calf getting twenty
-sets a week can be getting all twenty on the gastrocnemius, nothing on the
+grows" are different goals and the second one is checkable — a calf getting
+twenty sets a week can be getting all twenty on the gastrocnemius, nothing on
+the
 soleus and nothing in front of the shin, and a muscle-level tally cannot see
 any of that. Ask which part before writing the muscle. A region named in
 `MUSCLE_REGIONS` with no movement in `data/` that reaches it is accepted as a
@@ -195,10 +197,12 @@ angle", not "avoid deep knee flexion". It belongs to the movement rather than
 to one person's plan, so a depth limit cannot be left behind when an exercise is
 swapped out, and nothing in it restates a set or rep count.
 
-Each exercise entry may carry a `region`, naming which region of its assigned
-muscle the sets land on. The audit tallies region sets separately from muscle
-sets, checks that the region belongs to the muscle the entry names, and refuses
-a mismatch. A region a plan never names gets zero, which is the finding.
+A movement in `data/` may carry a `region`, naming which region of a muscle its
+sets land on. It is a property of the movement, not of the plan, so a plan entry
+never declares one: the audit reads it from the library, tallies region sets
+separately from muscle sets, checks the region belongs to the muscle the entry
+assigns, and refuses a mismatch. A region no movement in the plan reaches gets
+zero, which is the finding.
 
 Two naming conventions the renderer depends on. Name at least one eating slot
 with the words "after training" or "pre-training", or the build fails with a
@@ -239,9 +243,10 @@ without medical clearance. It is checked before any violation is collected,
 because it is not a plan with a problem in it.
 
 A FLAG line is the engine saying it cannot decide, or that the bound is too
-thin to enforce and the breach is not dangerous. The commonest are a session over its
-time budget, built from per-set times with no source behind them, and a
-check-in history too thin to conclude anything from.
+thin to enforce and the breach is not dangerous. The commonest are a session
+over its time budget, built from per-set times with no source behind them, a
+muscle under the weekly volume lower bound, and a check-in history too thin to
+conclude anything from.
 
 The energy availability floor is the one to read most carefully even though it
 blocks. It rests on a fat-free mass estimated from a waist measurement, which
@@ -315,12 +320,12 @@ which before changing the programme.
   loading a joint that turns out to be damaged is not, which is the same
   reasoning as a `severe` bound.
 - **A number has to say where it came from.** Any threshold you add to
-  `physio.py`, `coherence.py`, `checkin.py` or `nutrition.py` needs an entry in
-  `evidence.py`
-  giving its tier, its source and the population it was measured on, or an
+  `physio.py`, `coherence.py`, `checkin.py` or `nutrition.py` needs an entry
+  in `evidence.py` giving its tier, its source and the population it was
+  measured on, or an
   entry in `NOT_A_THRESHOLD` saying why it is not one. `test_evidence` fails
   the build otherwise. Write "no identifiable source" when that is the truth —
-  fourteen of the current forty say exactly that, and saying it is what
+  sixteen of the current forty-two say exactly that, and saying it is what
   keeps them from being enforced as though they were measured.
 - **Never name a severity at a call site.** Ask `evidence.level_for` for it.
   The severity a bound raises is recorded in its entry, so the gate and the
@@ -357,6 +362,21 @@ which before changing the programme.
   tallies are both checked, and the document prints both. Growing one part of a
   muscle is a different instruction from growing the muscle, and only the
   region tally can tell whether the plan is giving it anything.
+- **A threshold may not live in `render.py`.** The registry scans the modules
+  that compute, not the module that prints, so a number written as a literal
+  inside an f-string is outside every guarantee this repo makes about its
+  numbers. "Under 0.2 kg a week, remove 150 calories" sat there for the life of
+  the file, unsourced, and was also wrong: it fired on a plan designed to lose
+  0.15 kg a week and the 150 it removed took the intake under the floor the
+  same document printed two sections earlier. Name it in a module the registry
+  reads, and read it against the plan rather than against a constant.
+- **Never ask for a measurement nobody can take.** A tape reads the girth of a
+  limb or a torso circumference. It cannot read one head of a muscle or one
+  part of a chest, and the document asked a reader to tape his deltoids and his
+  upper chest monthly. `physio.TAPE_SITES` decides which targets get a tape;
+  the rest get a monthly photograph in the same light and pose. A number nobody
+  can take is worse than no number, because the reader either invents it or
+  concludes the plan was not written for him.
 - **A number must be readable back out of the code.** Add a `VALUE_OF` entry so
   the document prints the figure in force beside the prose about it, or list the
   threshold in `NO_SINGLE_VALUE` with the reason. Four constants were changed
