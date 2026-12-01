@@ -710,12 +710,20 @@ def lowest_intake_kcal(p):
     """The least this person may eat before energy availability breaks.
 
     The binding floor on intake, and the one the audit enforces. The document
-    used to quote 75 per cent of maintenance here instead, which for this
+    used to quote 75 per cent of maintenance here instead, which for one
     profile is 318 calories lower -- so it named a figure the engine would have
     refused, and a reader who followed the document would have been turned
     down by the plan built from it.
+
+    It then happened a second time, from the other end. The audit was changed
+    to judge energy availability at the leaner end of the fat-free-mass error
+    bar, because the precautionary end of a safety band is the harsh end, and
+    this function was left reading the point estimate. The gap is about a
+    hundred calories: the document printed a floor the audit would refuse. The
+    two have to be computed the same way or the engine disagrees with its own
+    instructions, so this reads the same end.
     """
-    return EA_FLOOR * fat_free_mass_kg(p) + training_cost_kcal(p)
+    return EA_FLOOR * fat_free_mass_band(p)[1] + training_cost_kcal(p)
 
 
 def hormone_factors(p, fat_g, kcal):

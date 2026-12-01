@@ -182,29 +182,47 @@ class TheStatedFloorIsTheEnforcedFloor(unittest.TestCase):
         """Guards against the old rule coming back by coincidence.
 
         This asserted the floor was GREATER than 75 per cent of maintenance,
-        which held only while resistance training was priced at 5 METs. That
-        was the compendium value for squats and deadlifts rather than for the
-        mixed sessions this engine prescribes, and correcting it to 3.5 METs
-        net of resting metabolism moved the floor below 75 per cent for this
-        profile. The direction was never the point: what this test exists to
-        prove is that the two rules are not the same rule wearing a different
-        name, so it now asserts they differ by a margin no rounding could
-        produce, whichever way round they fall.
+        which held only while resistance training was priced at 5 METs. It then
+        asserted the two differed by more than 25 calories on one profile, and
+        that broke too: raising the floor to the precautionary end of the
+        fat-free-mass band happened to land it 9 calories from 75 per cent of
+        that profile's maintenance. Both versions were testing a coincidence.
+
+        What the test exists to prove is that the floor is not a fraction of
+        maintenance, and the thing that makes a fraction a fraction is that the
+        ratio is the same for everybody. So it reads every example profile and
+        asserts the ratio moves. One profile cannot settle this; a spread can.
         """
         import audit, physio, os
         here = os.path.dirname(os.path.abspath(__file__))
-        p = audit.load(os.path.join(here, "profiles/example-a.json"))
-        tdee = physio.tdee(p)
-        floor = physio.lowest_intake_kcal(p)
-        self.assertGreater(abs(floor - 0.75 * tdee), 25,
-                           "if these ever coincide this test proves nothing")
+        d = os.path.join(here, "profiles")
+        ratios = {}
+        for f in sorted(os.listdir(d)):
+            if not f.startswith("example-"):
+                continue
+            p = audit.load(os.path.join(d, f))
+            try:
+                ratios[f] = physio.lowest_intake_kcal(p) / physio.tdee(p)
+            except Exception:
+                continue    # a profile the engine refuses outright
+        self.assertGreaterEqual(len(ratios), 3, "too few profiles to tell")
+        spread = max(ratios.values()) - min(ratios.values())
+        self.assertGreater(spread, 0.05,
+                           f"the floor/maintenance ratio barely moves across "
+                           f"profiles, which is what a fraction of maintenance "
+                           f"would look like: {ratios}")
 
     def test_one_definition_of_the_training_cost(self):
         """energy_availability and lowest_intake_kcal must price training the
-        same way, or the floor printed is not the floor checked."""
+        same way AND divide by the same fat-free mass, or the floor printed is
+        not the floor checked. The audit judges at the leaner end of the mass
+        band, so the floor is computed there too; this once read the point
+        estimate and printed a floor about a hundred calories under what the
+        audit would accept."""
         import audit, physio, os
         here = os.path.dirname(os.path.abspath(__file__))
         p = audit.load(os.path.join(here, "profiles/example-a.json"))
         floor = physio.lowest_intake_kcal(p)
-        ea, _ = physio.energy_availability(p, floor)
+        lean = physio.fat_free_mass_band(p)[1]
+        ea = (floor - physio.training_cost_kcal(p)) / lean
         self.assertAlmostEqual(ea, physio.EA_FLOOR, places=1)

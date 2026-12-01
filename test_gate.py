@@ -543,3 +543,37 @@ class OpposingPatternsAreReported(unittest.TestCase):
         _, msg = self.run_plan(plan)
         self.assertNotIn("deload week", msg,
                          "balance was reported twice, once per week")
+
+
+class ThePrintedFloorIsTheEnforcedFloor(unittest.TestCase):
+    """The document prints lowest_intake_kcal as the least a person may eat.
+    The audit judges energy availability at the leaner end of the fat-free-mass
+    band. When the two were computed from different ends, the document named a
+    figure about a hundred calories below what the audit would accept."""
+
+    def profile(self):
+        return dict(sex="m", age=34, kg=76.0, cm=172.0, waist_cm=89.0,
+                    sleep_h=7.0, training_age_yrs=5, medically_cleared=True,
+                    detrained=False, gym_traffic="shared", pregnant=False,
+                    postpartum_weeks=False, menstrual_status="cycling",
+                    job="desk", steps=4000, days=5, minutes=60,
+                    equipment=["cable stack"], injuries=[],
+                    goals=[], ambient_c=23, storage="insulated_gelpack",
+                    hold_hours=6, protein_sources=["egg"],
+                    cooking_fat="typical_home", eating_occasions=6,
+                    activities=[])
+
+    def test_eating_exactly_the_printed_floor_sits_on_the_bound(self):
+        p = self.profile()
+        floor = physio.lowest_intake_kcal(p)
+        cost = physio.training_cost_kcal(p)
+        lean = physio.fat_free_mass_band(p)[1]
+        self.assertAlmostEqual((floor - cost) / lean, physio.EA_FLOOR, places=2)
+
+    def test_it_is_not_computed_from_the_point_estimate(self):
+        p = self.profile()
+        point = physio.EA_FLOOR * physio.fat_free_mass_kg(p) \
+            + physio.training_cost_kcal(p)
+        self.assertGreater(physio.lowest_intake_kcal(p), point,
+                           "the precautionary end is the higher floor")
+

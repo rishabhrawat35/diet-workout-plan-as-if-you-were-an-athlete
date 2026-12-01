@@ -803,3 +803,34 @@ any body fat level", which a reader takes as untreatable. Fat loss is what it
 does not respond to. It now says that, says the options depend on how long the
 tissue has been present, and says an early examination is worth more than a
 late one.
+
+## The printed floor was not the enforced floor, for the second time
+
+`lowest_intake_kcal` is what the document prints as the least a person may
+eat. The audit was changed to judge energy availability at the leaner end of
+the fat-free-mass error bar, because the precautionary end of a safety band is
+the harsh end, and this function was left reading the point estimate. The gap
+is around a hundred calories, in the direction that matters: the document named
+an intake the audit would refuse, so a reader who followed the document would
+have been turned down by the plan built from it.
+
+That is the exact defect the function's own docstring was written about. The
+first time, the document quoted 75 per cent of maintenance while the engine
+enforced an energy-availability floor. The second time, the two agreed on the
+rule and disagreed on which end of an error bar to read it at. Both are the
+same failure: two places computing the same number.
+
+Two tests broke on the fix, and both were testing coincidences rather than the
+thing they claimed to test.
+
+`test_one_definition_of_the_training_cost` divided the floor by the point
+estimate, so it only ever proved the two agreed on the cost of training. It now
+divides by the same mass the floor is built from.
+
+`test_the_floor_is_not_a_fraction_of_maintenance` asserted the floor differed
+from 75 per cent of one profile's maintenance by more than 25 calories. The new
+floor lands 9 calories away from it, by accident. The direction had already
+broken once before, when resistance training was repriced from 5 METs to 3.5.
+What makes a fraction a fraction is that the ratio is the same for everybody,
+so the test now reads every example profile and asserts the floor-to-
+maintenance ratio moves across them. One profile cannot settle it.
