@@ -395,6 +395,28 @@ RULES = {
     # The measure table's bodyweight trigger. One entry, because the four
     # constants are one rule: how far off the planned rate is far enough to act
     # on, and by how much.
+    "MAX_EXERCISES_PER_SESSION": dict(
+        sourced=False,
+        harm="mild",
+        raises="coherence",
+        label="Most exercises one session should hold",
+        tier="weak",
+        source="no identifiable source. It is a practicality judgement, not a "
+               "dose: six is where a session stops being one circuit of a gym "
+               "and starts being a tour of it.",
+        population="none. Nothing was measured.",
+        estimate=True,
+        note="It exists because the time estimate prices sets and not "
+             "stations. Seconds per set, discounted for sets run alternately, "
+             "gives a session of eight exercises and a session of five the "
+             "same minutes when the sets match, and in a real gym they are not "
+             "the same: every extra station is a walk, a setup, a plate change "
+             "and, in a shared gym, a wait. A plan with eight exercises inside "
+             "seventy minutes passed the audit with nothing said. Reports "
+             "rather than blocks, because a person who wants eight is not "
+             "being unsafe.",
+    ),
+
     "rate_band_kg": dict(
         sourced=False,
         harm="mild",
@@ -1229,6 +1251,8 @@ VALUE_OF = {
     "dose_g": ("physio", "dose_g", "rule"),
     "fluid_ml": ("physio", "fluid_ml", "rule"),
     "max_weekly_loss_kg": ("physio", "max_weekly_loss_kg", "rule"),
+    "MAX_EXERCISES_PER_SESSION": ("coherence", "MAX_EXERCISES_PER_SESSION",
+                                  "const"),
     "deload_every_weeks": ("physio", "deload_every_weeks", "rule"),
     "diet_break_due_weeks": ("physio", "diet_break_due_weeks", "rule"),
     "caffeine_cutoff_h_before_bed": ("physio", "caffeine_cutoff_h_before_bed", "rule"),

@@ -369,6 +369,15 @@ which before changing the programme.
   0.15 kg a week and the 150 it removed took the intake under the floor the
   same document printed two sections earlier. Name it in a module the registry
   reads, and read it against the plan rather than against a constant.
+- **Count stations, not only sets.** The time estimate prices seconds per set,
+  with a discount for sets run alternately, and prices no stations at all, so a
+  session of eight exercises and one of five come out at the same minutes when
+  the sets match. In a gym they do not: every extra station is a walk, a setup,
+  a plate change and, where the gym is shared, a wait.
+  `coherence.MAX_EXERCISES_PER_SESSION` reports a session holding more than
+  six. It reports and never blocks, because a person who wants eight is not
+  being unsafe, and the usual fix is that two of the exercises were training
+  the same movement pattern and one of them can carry both set counts.
 - **Never ask for a measurement nobody can take.** A tape reads the girth of a
   limb or a torso circumference. It cannot read one head of a muscle or one
   part of a chest, and the document asked a reader to tape his deltoids and his

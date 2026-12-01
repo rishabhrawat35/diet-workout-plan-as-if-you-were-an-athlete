@@ -957,3 +957,35 @@ right place, and a reader who received the file on its own gets the URL from the
 README or the skill listing. It also states that nothing in the skill ever
 commits or pushes, because nothing does, no hook or CI exists, and the file had
 never said so -- which left the question open for anyone reading it.
+
+## The time estimate counts sets and not stations
+
+A reader looked at the finished plan and asked whether eight exercises in one
+session was practical. The engine had said nothing about it, and the engine was
+wrong to say nothing.
+
+`session_minutes` prices seconds per set, with a discount for sets run
+alternately. It prices no stations. So a session of eight exercises and a
+session of five come out at the same minutes whenever the set counts match, and
+in a real gym they are not the same thing: every extra station is a walk, a
+setup, a plate change and, where the gym is shared, a wait. None of that is
+anywhere in the arithmetic. The plan in question held 25 sets across eight
+exercises, estimated at 71.5 minutes against a 70 minute budget, and passed.
+
+`coherence.MAX_EXERCISES_PER_SESSION` reports a session holding more than six.
+Weak tier, no identifiable source, reports and never blocks: a person who wants
+eight exercises is not being unsafe, and six is a practicality judgement rather
+than a dose.
+
+The fix to the plan it was found in is the fix the rule suggests. Two of the
+eight exercises were a side plank and a suitcase carry, which are the same
+movement pattern -- anti-lateral-flexion -- so one of them carries both set
+counts and nothing is lost. A third moved to a day with room. Every weekly
+tally came out identical and the longest session in the week dropped from 71.5
+to 72.7 minutes on a different day, with the eight-exercise session down to six
+and 65 minutes.
+
+The general point is the one the volume lower bound made in a different place: a
+model that prices one thing will be read as though it priced everything. The
+set-time model was the only answer the engine had about whether a session fits,
+so it was treated as the answer to a question it had never been asked.

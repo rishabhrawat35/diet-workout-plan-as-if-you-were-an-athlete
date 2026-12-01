@@ -100,6 +100,14 @@ def meal_problems(items, foods):
 
 # The training analogue of "roti with nothing wet". A day can be volume-legal
 # and undoable.
+# How many exercises one session may hold before it is worth saying something.
+#
+# No identifiable source, and evidence.py says so. It is a practicality
+# judgement about setup and transition time, which the per-set time model does
+# not price at all, so it reports and never blocks.
+MAX_EXERCISES_PER_SESSION = 6
+
+
 def session_problems(exercises, lib, equipment, minutes):
     """exercises: [{name, sets, reps}] in the order they will be performed.
     lib: name -> {pattern, equipment, load_class, category}
@@ -158,7 +166,24 @@ def session_problems(exercises, lib, equipment, minutes):
                         f"session: {', '.join(users)}. In a shared gym this is "
                         f"where the session overruns."))
 
-    # 5. Enjoyment. A session someone dreads is a session they skip, which is
+    # 5. Too many exercises, whatever the set count says.
+    #
+    # The time model prices SETS: seconds per set, with a discount for sets run
+    # alternately. It prices no stations. So a session of eight exercises and a
+    # session of five come out at the same minutes if the sets match, and in a
+    # real gym they do not: every extra station is a walk, a setup, a plate
+    # change and, in a shared gym, a wait, and none of that is in the
+    # arithmetic. A plan of eight exercises inside seventy minutes passed the
+    # audit with nothing said, and it was not practical.
+    if len(names) > MAX_EXERCISES_PER_SESSION:
+        out.append(("coherence", f"{len(names)} exercises in one session, "
+                    f"against {MAX_EXERCISES_PER_SESSION}. The time estimate "
+                    f"counts sets and not stations, so it does not see the "
+                    f"walking, the setting up and the waiting that each extra "
+                    f"exercise adds. Combine two that train the same pattern, "
+                    f"or move one to another day."))
+
+    # 6. Enjoyment. A session someone dreads is a session they skip, which is
     #    the same defect class as a meal nobody wants to eat.
     scores = [lib[n].get("tolerability", 3) for n in names]
     if scores and sum(scores) / len(scores) < 2.5:
