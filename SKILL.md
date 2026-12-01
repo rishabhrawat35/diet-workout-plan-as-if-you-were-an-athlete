@@ -31,6 +31,46 @@ defensible on its own. `DEFECTS.md` has the full account.
 Read the flags. Do not hand over anything with a line the audit says is
 blocking.
 
+## Step 0 — find the engine
+
+This file is instructions. The engine is the Python modules and data files that
+live beside it in a repository, and nothing below works until you can run them.
+This section was missing from the published copy of this file for its whole
+life, so the instructions shipped without saying where the thing they instruct
+actually is.
+
+**When the person's computer is linked** and a `device_bash` tool is available,
+the engine is already at `~/Documents/training/trainer`, and so are their own
+`private-*.json` files. Work there. Every command below runs through
+`device_bash`, and because the private profile, plan and check-in files are in
+place, a returning person does not repeat intake.
+
+**Otherwise**, the engine is in the same repository as this file, so a reader
+who has this file has it: work from the directory this file is in. If the file
+arrived on its own, the repository URL is in the README and on the skill's own
+listing, and it is not repeated here, because the URL contains a person's
+username and the privacy scan allows that in the README and nowhere else.
+
+A fresh clone carries no `private-*.json`, because they are gitignored, so a
+plan has to be built from intake. It also carries no `privacy-terms.txt`, so two
+privacy tests skip with a message rather than passing silently.
+
+Check it runs before building anything on it:
+
+```bash
+python3 -m unittest discover -p 'test_*.py'
+python3 audit.py --profile profiles/example-a.json --plan plans/example-a.json
+```
+
+Expect 297 tests passing and exit 0. `audit.py`, `render.py` and `checkdoc.py`
+need the standard library only; `topdf.py` needs reportlab. If either command
+fails, say so rather than working around it.
+
+Nothing in this file ever commits or pushes anything. There is no `git add`,
+`git commit` or `git push` anywhere in the repository, no hook and no CI, and
+the clone above is the only git command here. A person's profile, plan and
+check-ins are gitignored and stay on their own machine.
+
 ## Step 1 — intake
 
 Ask. Do not guess, and do not fill a gap with a sensible default. Twenty fields

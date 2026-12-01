@@ -296,11 +296,20 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
             w(f"| {what} | {physio.GOAL_EFFECT[g['want']]} |")
         w("")
         if physio.size_goals(p):
-            w(f"Measure {units.join_words(physio.size_goals(p))} with a tape "
-              f"monthly, relaxed, same spot each time. This is a readout, not a "
-              f"check: nothing in this plan is rejected for a limb not growing, "
-              f"and a tape is worth about half a centimetre, which is more than "
-              f"a month of real change.")
+            tape, photo = physio.tape_and_photo(physio.size_goals(p))
+            if tape:
+                w(f"Measure {units.join_words(tape)} with a tape monthly, "
+                  f"relaxed, same spot each time.")
+            if photo:
+                w(f"There is no tape measurement for "
+                  f"{units.join_words(photo)}. Take a photograph instead, "
+                  f"monthly, in the same light, from the same distance, in the "
+                  f"same pose, wearing the same thing.")
+            w("")
+            w("Either way this is a readout and not a check: nothing in this "
+              "plan is rejected for a part not growing, and a tape is worth "
+              "about half a centimetre, which is more than a month of real "
+              "change.")
     w("")
 
     mark("activity")
@@ -365,9 +374,22 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
     w(f"| Waist at the navel, before food | Once a week | Past "
       f"{physio.deficit_stop_waist_cm(p):g} cm is where this plan stops asking "
       f"for a deficit |")
-    w("| Bodyweight, morning, before food | Once a week, the same morning each "
-      "week | Under 0.2 kg a week across 3 weeks: remove 150 calories. Over "
-      "0.7 kg a week: add 150 |")
+    # Read against the rate this plan is aiming at, not against a fixed
+    # number, and the step down stops at the intake floor. The fixed version
+    # fired on a plan designed to lose 0.15 kg a week and then took the intake
+    # below the floor printed two sections earlier in the same document.
+    slow, fast = physio.rate_band_kg(s["loss"])
+    step_down = physio.rate_step_down_kcal(s["weekly"], p)
+    if step_down:
+        down = (f"Under {slow:g} kg a week across 3 weeks: remove "
+                f"{step_down} calories")
+    else:
+        down = ("Under {:g} kg a week across 3 weeks: do not cut further, "
+                "because this plan is already at the lowest intake it will "
+                "allow. Add movement instead").format(slow)
+    w(f"| Bodyweight, morning, before food | Once a week, the same morning "
+      f"each week | {down}. Over {fast:g} kg a week: add "
+      f"{physio.RATE_STEP_KCAL} |")
     lifts = physio.tracked_lifts(p, plan)
     w(f"| Working weight on {units.join_words(lifts)} | Once a week | Not "
       f"moving across 3 weeks you actually trained: check you are reaching the "

@@ -385,6 +385,28 @@ def muscle_of_region(region):
     return None
 
 
+# What a tape measure can actually read on a body.
+#
+# The document told a reader to measure his deltoids, his upper chest and his
+# tibialis anterior with a tape, monthly, same spot each time. There is no such
+# measurement. A tape reads the girth of a limb or a torso circumference; it
+# cannot read one head of a muscle or one part of a chest, and asking for a
+# number nobody can take is worse than asking for nothing, because the reader
+# either invents it or decides the plan was not written for him.
+#
+# Everything else gets a photograph in the same light and pose, which is the
+# readout that does exist for a region.
+TAPE_SITES = ("calves", "biceps", "triceps", "quads", "hamstrings", "chest",
+              "glutes")
+
+
+def tape_and_photo(names):
+    """Split measurement targets into what a tape reads and what it cannot."""
+    tape = [n for n in names if n in TAPE_SITES]
+    photo = [n for n in names if n not in TAPE_SITES]
+    return tape, photo
+
+
 # Patterns that oppose each other, and how far apart their weekly set counts
 # may drift before it is worth saying out loud.
 #
@@ -581,6 +603,47 @@ EA_FLOOR = 30          # kcal per kg of fat-free mass per day
 # Calories in a kilogram of bodyweight, for turning a deficit into a rate of
 # loss. Used by the loss-rate cap, so the cap is only ever as good as this is.
 ENERGY_PER_KG_KCAL = 7700
+
+# The measure table's bodyweight trigger. These were three literals inside an
+# f-string in render.py, so the registry never saw them and the document
+# printed them as though somebody had measured them.
+#
+# They were also absolute, and that was the real defect: "under 0.2 kg a week,
+# remove 150 calories" fires on a plan DESIGNED to lose 0.15 kg a week, and the
+# 150 it then removes takes the intake below the floor the same document prints
+# two sections earlier. A trigger has to be read against the rate the plan is
+# aiming at, and the action has to stop at the floor.
+RATE_MISS_SHARE = 0.5           # of the planned rate, before the plan is slow
+RATE_OVERSHOOT_SHARE = 2.0      # of the planned rate, before it is too fast
+RATE_STEP_KCAL = 150            # how much to move intake by, either way
+
+# Below this there is no instruction worth printing. The first version of this
+# returned whatever room was left above the floor, which for one plan was 33
+# calories -- a number nobody can act on and which reads as precision the
+# engine does not have. Under this much room the answer is to add movement.
+RATE_STEP_MIN_KCAL = 50
+
+
+def rate_band_kg(planned_kg_per_week):
+    """(slow below this, fast above this) for a plan aiming at `planned`.
+
+    Rounded to a tenth of a kilogram because that is what a bathroom scale and
+    a seven-day average can tell apart. Three decimal places on a rate derived
+    from an estimated maintenance figure is precision nobody has.
+    """
+    r = abs(planned_kg_per_week)
+    return round(r * RATE_MISS_SHARE, 1), round(r * RATE_OVERSHOOT_SHARE, 1)
+
+
+def rate_step_down_kcal(weekly_intake_kcal, p):
+    """How much may actually come off, which is never past the intake floor.
+
+    Returns 0 when there is not enough room to be worth an instruction.
+    """
+    room = weekly_intake_kcal - lowest_intake_kcal(p)
+    if room < RATE_STEP_MIN_KCAL:
+        return 0
+    return int(min(RATE_STEP_KCAL, room))
 
 # Cooked rice is held to a shorter limit than other carried food whatever the
 # ambient temperature, because the organism of concern survives cooking as a

@@ -65,6 +65,7 @@ NARRATED = {
     "lowest_intake_kcal",
     "in_deficit", "tracked_lifts", "protein_target_g", "fat_floor_g", "dose_g", "fibre_target_g", "fluid_ml",
     "deload_every_weeks", "diet_break_due_weeks", "max_weekly_loss_kg",
+    "rate_band_kg", "rate_step_down_kcal", "tape_and_photo",
     "deficit_stop_waist_cm", "caffeine_cutoff_h_before_bed",
     "volume_bounds", "priority_min_sets", "sec_per_set", "session_minutes",
     "banned_movements", "waist_height_flag", "healthy_bodyfat_range",
@@ -105,6 +106,25 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
         f"which is where menstrual function and bone formation are affected "
         f"in women and androgen output in men.",
         "physio.tdee, physio.max_weekly_loss_kg, physio.lowest_intake_kcal")
+
+    planned = (tdee - weekly_kcal) * 7 / physio.ENERGY_PER_KG_KCAL
+    slow, fast = physio.rate_band_kg(planned)
+    step = physio.rate_step_down_kcal(weekly_kcal, p)
+    add("Energy", f"Act on the scale below {slow:g} or above {fast:g} kg a week",
+        f"This plan aims at {planned:.2f} kg a week, so the trigger is half "
+        f"that on one side and twice it on the other, rounded to a tenth of a "
+        f"kilogram, which is what a scale and a seven-day average can tell "
+        f"apart."
+        + (f" Below the lower figure, take {step} calories off."
+           if step else
+           " Below the lower figure there is nothing to take off: this plan is "
+           "already within 50 calories of the lowest intake it allows, so the "
+           "only lever left is movement."),
+        "Not a fixed 0.2 kg a week. That version fired on any plan aiming at "
+        "less than 0.2, which is every plan where the energy floor is doing "
+        "the limiting, and the 150 calories it removed took the intake below "
+        "the floor this document prints elsewhere.",
+        "physio.rate_band_kg, physio.rate_step_down_kcal")
 
     fat_g = physio.cooking_fat_g(p)
     add("Energy", f"{fat_g} g of oil counted in every cooked dish",
@@ -277,6 +297,22 @@ def build(p, plan, day_kcal, weekly_kcal, deficit, tdee, violations=()):
         f"for both sexes. Healthy body fat for you is {bf_lo} to {bf_hi} per cent.",
         "Waist-to-height rather than BMI, because BMI counts muscle as excess.",
         "physio.waist_height_flag, physio.healthy_bodyfat_range")
+
+    sized = physio.size_goals(p)
+    if sized:
+        tape, photo = physio.tape_and_photo(sized)
+        add("Body composition",
+            ("Tape " + ", ".join(tape) if tape else "Nothing here takes a tape")
+            + ("; photograph " + ", ".join(photo) if photo else ""),
+            "A tape reads the girth of a limb or a torso. It cannot read one "
+            "head of a muscle or one part of a chest, so the parts it cannot "
+            "reach get a monthly photograph in the same light and pose "
+            "instead.",
+            "Not a tape on everything. The earlier version asked for a monthly "
+            "tape measurement of the deltoids and the upper chest, which is "
+            "not a measurement anyone can take, and a number nobody can take "
+            "is worse than no number.",
+            "physio.tape_and_photo")
 
     # ------------------------------------------------------------ what fired
     if violations:

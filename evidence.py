@@ -392,6 +392,52 @@ RULES = {
 
     # ---------------------------------------------------------------- rates and recovery
 
+    # The measure table's bodyweight trigger. One entry, because the four
+    # constants are one rule: how far off the planned rate is far enough to act
+    # on, and by how much.
+    "rate_band_kg": dict(
+        sourced=False,
+        harm="mild",
+        raises="flag",
+        label="How far off the planned rate of weight change is worth acting on",
+        tier="weak",
+        source="no identifiable source. Half the planned rate and twice the "
+               "planned rate are round numbers either side of it, chosen so "
+               "that a trigger read against a plan aiming at 0.15 kg a week is "
+               "not the same trigger as one aiming at 0.6.",
+        population="none. Nothing was measured.",
+        estimate=True,
+        note="The version this replaced was absolute: under 0.2 kg a week, "
+             "remove 150 calories. That fires immediately on any plan designed "
+             "to lose less than 0.2 kg a week, which includes every plan where "
+             "the energy availability floor is doing the limiting, and the 150 "
+             "it removed took the intake below the floor the same document "
+             "printed two sections earlier. A reader following the document "
+             "would have built a plan the engine refuses. The band is rounded "
+             "to a tenth of a kilogram because that is what a scale and a "
+             "seven-day average can tell apart.",
+    ),
+
+    "rate_step_down_kcal": dict(
+        sourced=False,
+        harm="severe",
+        raises="floor",
+        label="How much intake may come down when the rate is slow",
+        tier="weak",
+        source="no identifiable source for the 150 calorie step. The limit on "
+               "it is not a judgement: it is the lowest intake this engine "
+               "allows, read at the same end of the fat-free-mass band the "
+               "audit reads it at.",
+        population="none for the step size. The floor it respects is Loucks "
+                   "and Thuma, as recorded for the energy availability floor.",
+        estimate=True,
+        note="Marked severe not because 150 calories is dangerous but because "
+             "the thing it must not cross is. Below 50 calories of room there "
+             "is no instruction worth printing and the document says to add "
+             "movement instead, which is the only lever left once intake is at "
+             "its floor.",
+    ),
+
     "max_weekly_loss_kg": dict(
         sourced=True,
         harm="severe",
@@ -973,6 +1019,13 @@ NOT_A_THRESHOLD = {
     "energy_inconsistent": "compares an ingredient's listed energy with its own "
                            "macros; a data check on the table, not a bound on "
                            "anyone",
+    "RATE_MISS_SHARE": "a share of the planned rate; the bound is rate_band_kg",
+    "RATE_OVERSHOOT_SHARE": "the same, on the other side",
+    "RATE_STEP_KCAL": "the size of one adjustment; the bound is "
+                      "rate_step_down_kcal, which is what stops it",
+    "RATE_STEP_MIN_KCAL": "below this there is no instruction to print, not a "
+                          "threshold anyone is held to",
+    "TAPE_SITES": "which body parts a tape can read, not a number",
     "ENERGY_RECONSTRUCTION_TOLERANCE": "how far an ingredient's listed energy "
                                        "may sit from its macros at four, nine "
                                        "and four; a property of the Atwater "
@@ -1201,6 +1254,11 @@ NO_SINGLE_VALUE = {
     "waist_height_flag": "returns this reader's ratio; the boundaries it is "
                          "read against are printed against the waist bands "
                          "entry instead",
+    "rate_band_kg": "two numbers, and both are shares of the rate this "
+                    "particular plan is aiming at, which no profile carries",
+    "rate_step_down_kcal": "depends on how far this plan's intake sits above "
+                           "the intake floor, so it is a property of the plan "
+                           "and not of the reader",
 }
 
 

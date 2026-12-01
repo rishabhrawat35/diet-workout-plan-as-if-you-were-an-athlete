@@ -898,3 +898,62 @@ which is the error worth catching, because fat is 9 and everything else is 4.
 
 Adding `nutrition.py` to the registry's module list then found two more
 functions in it that nothing classified.
+
+## The document asked for a measurement nobody can take, and an action the engine refuses
+
+Both were found by reading the finished document rather than the code, which is
+where most of the defects in this engine have come from.
+
+**"Measure your deltoids and your upper chest with a tape, monthly, same spot
+each time."** There is no such measurement. A tape reads the girth of a limb or
+a torso circumference; it cannot read one head of a muscle or one part of a
+chest. The renderer was looping over the size goals and printing the same
+sentence for every one of them, so naming a region as a goal -- which the
+engine had just been taught to allow -- produced an instruction that cannot be
+followed. A number nobody can take is worse than no number, because the reader
+either invents it or decides the plan was not written for him.
+`physio.TAPE_SITES` now splits the targets, and the parts a tape cannot reach
+get a monthly photograph in the same light and pose, which is the readout that
+does exist for a region.
+
+**"Under 0.2 kg a week across 3 weeks: remove 150 calories."** Three literals
+inside an f-string in `render.py`, so the provenance registry never saw them
+and the document printed them as though somebody had measured them. Worse, they
+were absolute. The plan they were printed in aims at 0.15 kg a week, because
+the energy availability floor is what limits it, so the trigger fired on the
+plan doing exactly what it was designed to do -- and the 150 calories it then
+asked the reader to remove took the intake to 1942 against a floor of 2058
+printed two sections earlier in the same document. A reader following the
+document would have built a plan the engine refuses.
+
+The trigger is now read against the rate the plan is aiming at, half on one
+side and twice on the other, rounded to a tenth of a kilogram because that is
+what a scale and a seven-day average can tell apart. The step down is capped by
+the intake floor, and under fifty calories of room the document says there is
+nothing left to cut and the only lever is movement, which is the truth for this
+plan.
+
+The general lesson is the narrower one: a threshold must not live as a literal
+inside `render.py`. The registry scans the modules that compute, not the module
+that prints, so a number put there is outside every guarantee this repo makes
+about its numbers.
+
+## Step 0 was missing because it could not be written the obvious way
+
+The published instructions never had a Step 0 saying where the engine is, so
+anyone who installed the skill without this laptop had the instructions and no
+engine. Writing one looked trivial, and the first attempt put the clone command
+in, with the repository URL.
+
+The privacy scan rejected it before it could be committed: the URL contains the
+owner's username, and the rule is that only the README may carry it. That rule
+is why the section could not simply be pasted in, and it is also a rule the
+copy installed inside the assistant breaks, because that copy does carry the
+clone command with the URL in it.
+
+Step 0 now says what is true without naming anyone: the engine is in the same
+repository as the instructions, so a reader holding this file is already in the
+right place, and a reader who received the file on its own gets the URL from the
+README or the skill listing. It also states that nothing in the skill ever
+commits or pushes, because nothing does, no hook or CI exists, and the file had
+never said so -- which left the question open for anyone reading it.
