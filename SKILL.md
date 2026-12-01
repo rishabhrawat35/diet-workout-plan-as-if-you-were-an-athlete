@@ -75,10 +75,10 @@ check-ins are gitignored and stay on their own machine.
 
 Ask. Do not guess, and do not fill a gap with a sensible default. Twenty-six
 fields are required, twenty-three of them for a man, and `audit.py` refuses to
-run without them. The reason is that the
-first version of this engine assumed an ambient temperature, assumed how much
-oil goes into home cooking, and assumed what machines a gym had. Two of those
-were wrong in ways that mattered — one of them by 210 calories a day.
+run without them. The reason is that the first version of this engine assumed
+an ambient temperature, assumed how much oil goes into home cooking, and
+assumed what machines a gym had. Two of those were wrong in ways that mattered
+— one of them by 210 calories a day.
 
 Ask in seven groups, conversationally, and confirm what you heard back:
 
@@ -135,9 +135,8 @@ calf is `BALANCE_PAIRS` at the pattern level. Write the region when that is
 what they said. "I want bigger calves" and "the lower part of my calf never
 grows" are different goals and the second one is checkable — a calf getting
 twenty sets a week can be getting all twenty on the gastrocnemius, nothing on
-the
-soleus and nothing in front of the shin, and a muscle-level tally cannot see
-any of that. Ask which part before writing the muscle. A region named in
+the soleus and nothing in front of the shin, and a muscle-level tally cannot
+see any of that. Ask which part before writing the muscle. A region named in
 `MUSCLE_REGIONS` with no movement in `data/` that reaches it is accepted as a
 goal and then sits at zero sets forever, so add the region and the movements
 together.
@@ -322,8 +321,8 @@ which before changing the programme.
 - **A number has to say where it came from.** Any threshold you add to
   `physio.py`, `coherence.py`, `checkin.py` or `nutrition.py` needs an entry
   in `evidence.py` giving its tier, its source and the population it was
-  measured on, or an
-  entry in `NOT_A_THRESHOLD` saying why it is not one. `test_evidence` fails
+  measured on, or an entry in `NOT_A_THRESHOLD` saying why it is not one.
+  `test_evidence` fails
   the build otherwise. Write "no identifiable source" when that is the truth —
   sixteen of the current forty-two say exactly that, and saying it is what
   keeps them from being enforced as though they were measured.
