@@ -119,14 +119,27 @@ def render(p, plan, foods, lib, ACTS=None, ing=None):
     w(plan["progression"])
     w("")
 
-    tot = {}
-    for exs in plan["week"].values():
-        for e in exs:
-            tot[e["muscle"]] = tot.get(e["muscle"], 0) + e["sets"]
-            for s2 in e.get("also", []):
-                tot[s2] = tot.get(s2, 0) + e["sets"] * 0.5
     w("Weekly sets: " + " | ".join(f"{m} {n:.0f}"
-      for m, n in sorted(tot.items(), key=lambda x: -x[1])))
+                                   for m, n in sorted(s["sets"].items(),
+                                                      key=lambda x: -x[1])))
+    w("")
+    # Three of the muscles above are more than one muscle. Printing the total
+    # alone hid a region with no sets in it at all.
+    for muscle in sorted(physio.MUSCLE_REGIONS):
+        rs = physio.regions_of(muscle)
+        if not any(s["regions"].get(r) for r in rs):
+            continue
+        parts = " | ".join(f"{r} {s['regions'].get(r, 0):.0f}" for r in rs)
+        w(f"Inside {muscle}: {parts}")
+    w("")
+    for left, right in physio.BALANCE_PAIRS:
+        a = sum(s["patterns"].get(x, 0) for x in left)
+        b = sum(s["patterns"].get(x, 0) for x in right)
+        if a == 0 and b == 0:
+            continue
+        ln = "/".join(left).replace("_", " ")
+        rn = "/".join(right).replace("_", " ")
+        w(f"Opposing: {ln} {a:.0f} | {rn} {b:.0f}")
     w("")
 
     flat = [(n, q) for items in plan["day"].values() for n, q in items]

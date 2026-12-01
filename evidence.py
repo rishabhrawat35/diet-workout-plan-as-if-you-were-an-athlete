@@ -486,7 +486,7 @@ RULES = {
         sourced=True,
         harm="severe",
         raises="floor",
-        label="Weekly sets per muscle, lower bound and ceiling",
+        label="Weekly sets per muscle, the ceiling",
         tier="moderate",
         source="Lower end from Schoenfeld, Ogborn & Krieger 2017, J Sports Sci "
                "35:1073. Upper band from Baz-Valle et al. 2022, J Hum Kinet "
@@ -509,6 +509,51 @@ RULES = {
              "SMALLER damage markers in older men than younger. Both sourcing "
              "passes reached this independently. The trim is kept as a "
              "conservative default and labelled, not presented as evidence.",
+    ),
+
+    "volume_lower_bound": dict(
+        sourced=True,
+        harm="ordinary",
+        raises="flag",
+        label="Weekly sets per muscle below which the dose is too small to work",
+        tier="moderate",
+        source="Schoenfeld, Ogborn & Krieger 2017, J Sports Sci 35:1073, whose "
+               "dose-response meta-analysis finds hypertrophy rising across "
+               "under 5, 5 to 9, and 10 or more weekly sets.",
+        population="Pooled trials in mostly young men, trained and untrained.",
+        estimate=False,
+        note="The same function returns this and the ceiling, and they are "
+             "separate entries because they are separate claims with separate "
+             "consequences. Exceeding the ceiling risks an overuse injury, so "
+             "that one blocks. Falling under the floor makes a plan less "
+             "effective and harms nobody, so this one reports. For three "
+             "months it did neither: the audit unpacked the lower bound and "
+             "then never referred to it again, so a muscle at 7 sets against a "
+             "floor of 10 passed in silence while the appendix printed the "
+             "floor to the reader.",
+    ),
+
+    "BALANCE_BAND": dict(
+        sourced=False,
+        harm="ordinary",
+        raises="flag",
+        label="How far two opposing movement patterns may diverge",
+        tier="weak",
+        source="No identifiable source. No study gives a ratio between opposing "
+               "patterns, and the conventional figures quoted in coaching are "
+               "not traceable to one.",
+        population="None.",
+        estimate=False,
+        note="Added because a reader said that building a calf is not only "
+             "about the calf and that everything has to move in sync. The "
+             "strong form of that, that a muscle will not grow unless its "
+             "antagonist is trained, has no support and nothing here asserts "
+             "it. What is defensible is that a joint trained on one side only "
+             "is worth a sentence, and that ankle dorsiflexion range limits "
+             "how deep the plantarflexors can be loaded, which is mechanism "
+             "rather than trial evidence. So the band is deliberately wide "
+             "enough to catch one side being ignored and nothing finer, and it "
+             "reports.",
     ),
 
     "priority_min_sets": dict(
@@ -882,6 +927,9 @@ NOT_A_THRESHOLD = {
     "PER_SERVING_CLAIM": "a regular expression",
     "NUTRIENT_CLASSES": "food classes, not a number",
     "PROTEIN_TAGS": "which tags mark a protein source",
+    "MUSCLE_REGIONS": "which muscles decompose and into what; a vocabulary",
+    "BALANCE_PAIRS": "which patterns oppose each other; a vocabulary. The "
+                     "number it is read against is the balance band",
 
     # Functions that carry a numeric literal but set no threshold of their own:
     # they either apply one recorded above, or they convert units. Listed
@@ -1120,7 +1168,9 @@ VALUE_OF = {
     "deload_every_weeks": ("physio", "deload_every_weeks", "rule"),
     "diet_break_due_weeks": ("physio", "diet_break_due_weeks", "rule"),
     "caffeine_cutoff_h_before_bed": ("physio", "caffeine_cutoff_h_before_bed", "rule"),
-    "volume_bounds": ("physio", "volume_bounds", "rule"),
+    "volume_bounds": (None, "_volume_ceiling", "derived"),
+    "volume_lower_bound": (None, "_volume_floor", "derived"),
+    "BALANCE_BAND": ("physio", "BALANCE_BAND", "const"),
     "priority_min_sets": ("physio", "priority_min_sets", "rule"),
     "deficit_stop_waist_cm": ("physio", "deficit_stop_waist_cm", "rule"),
     "healthy_bodyfat_range": ("physio", "healthy_bodyfat_range", "rule"),
@@ -1159,7 +1209,30 @@ def _rfm_precision(p):
     return physio.RFM_PRECISION_POINTS["f" if p.get("sex") == "f" else "m"]
 
 
-_DERIVED = {"_rfm_precision": _rfm_precision}
+# Registry keys that name a BOUND rather than a symbol in the code. A key is
+# normally the name of the constant or function that holds the number, and
+# test_evidence checks that, which is what stops a stale entry outliving the
+# code it describes. volume_bounds returns two numbers carrying two different
+# consequences, so one of them needs a name of its own with nothing to match.
+NOT_A_CODE_NAME = {
+    "volume_lower_bound": "the lower number volume_bounds returns; two bounds "
+                          "from one function, blocking and reporting",
+}
+
+
+def _volume_ceiling(p):
+    import physio
+    return physio.volume_bounds(p)[1]
+
+
+def _volume_floor(p):
+    import physio
+    return physio.volume_bounds(p)[0]
+
+
+_DERIVED = {"_rfm_precision": _rfm_precision,
+            "_volume_ceiling": _volume_ceiling,
+            "_volume_floor": _volume_floor}
 
 
 def live_value(key, p=None):

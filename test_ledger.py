@@ -56,7 +56,8 @@ class Coverage(unittest.TestCase):
                           "activity_conflicts",
                           "required_for", "size_goals",
                           "strength_goals", "training_cost_kcal",
-                          "fat_free_mass_band"})
+                          "fat_free_mass_band",
+                          "regions_of", "muscle_of_region"})
 
 
 class Entries(unittest.TestCase):

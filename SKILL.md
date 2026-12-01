@@ -71,9 +71,24 @@ has rules for.
 | They say | Write |
 |---|---|
 | lose fat, lean down, drop the belly | `{"want": "fat_loss"}` |
-| bigger arms, calves, chest, glutes | `{"want": "size", "of": "<muscle>"}` |
+| bigger arms, calves, chest, glutes | `{"want": "size", "of": "<muscle or region>"}` |
 | a bigger squat, bench, deadlift, press | `{"want": "strength", "of": "<lift>"}` |
 | run further, last longer, get fitter | `{"want": "endurance"}` |
+
+A `size` goal may name a muscle the plan trains or a named region of one.
+`physio.MUSCLE_REGIONS` holds the regions the engine knows: calves splits into
+gastrocnemius, soleus and tibialis anterior; chest into upper chest and mid
+chest. The tibialis anterior is on the front of the shin, not the calf. It is
+filed under calves because it is the opposing side of the same joint, and
+nothing trains it unless something names it. Write the region when that is what
+they said. "I want bigger calves" and "the lower part of my calf never grows"
+are different goals and the second one is checkable — a calf getting twenty
+sets a week can be getting all twenty on the gastrocnemius, nothing on the
+soleus and nothing in front of the shin, and a muscle-level tally cannot see
+any of that. Ask which part before writing the muscle. A region named in
+`MUSCLE_REGIONS` with no movement in `data/` that reaches it is accepted as a
+goal and then sits at zero sets forever, so add the region and the movements
+together.
 
 More than one is normal and they do not need ranking. "Nothing in particular" is
 a real answer: write `"goals": []` and the plan says plainly that nothing was
@@ -113,6 +128,11 @@ sets rather than rely on a sentence telling the reader to halve them. Each
 override is audited exactly like the full-volume week. A kind with no override
 runs the full-volume week with its calendar instruction applied on top, which
 is the default and is what the document says.
+
+Each exercise entry may carry a `region`, naming which region of its assigned
+muscle the sets land on. The audit tallies region sets separately from muscle
+sets, checks that the region belongs to the muscle the entry names, and refuses
+a mismatch. A region a plan never names gets zero, which is the finding.
 
 Two naming conventions the renderer depends on. Name at least one eating slot
 with the words "after training" or "pre-training", or the build fails with a
@@ -225,7 +245,7 @@ which before changing the programme.
   giving its tier, its source and the population it was measured on, or an
   entry in `NOT_A_THRESHOLD` saying why it is not one. `test_evidence` fails
   the build otherwise. Write "no identifiable source" when that is the truth —
-  thirteen of the current thirty-four say exactly that, and saying it is what
+  fourteen of the current forty say exactly that, and saying it is what
   keeps them from being enforced as though they were measured.
 - **Never name a severity at a call site.** Ask `evidence.level_for` for it.
   The severity a bound raises is recorded in its entry, so the gate and the
@@ -237,6 +257,21 @@ which before changing the programme.
   novice. A severe bound is enforced whatever its provenance, and `role` prints
   that it is a precaution. Everything else is enforced only when the evidence
   supports it.
+- **A tally that is never read is not a check.** The weekly volume lower bound
+  was computed and then discarded for the whole life of the file; a muscle
+  getting seven sets a week passed silently. Eight checks have now shipped that
+  could not fire. When you add a bound, add the test that puts a plan on the
+  wrong side of it and asserts the line comes out.
+- **Train both sides of a joint.** `physio.BALANCE_PAIRS` lists opposing
+  movement patterns and the audit reports a gap wider than
+  `physio.BALANCE_BAND` sets. It reports rather than blocks: the tier is weak
+  and the right ratio for a person is not a number anyone has measured. It is
+  still the line that says plantarflexion gets twenty sets a week and
+  dorsiflexion gets none.
+- **Volume is counted where the work lands.** A muscle tally and its region
+  tallies are both checked, and the document prints both. Growing one part of a
+  muscle is a different instruction from growing the muscle, and only the
+  region tally can tell whether the plan is giving it anything.
 - **A number must be readable back out of the code.** Add a `VALUE_OF` entry so
   the document prints the figure in force beside the prose about it, or list the
   threshold in `NO_SINGLE_VALUE` with the reason. Four constants were changed

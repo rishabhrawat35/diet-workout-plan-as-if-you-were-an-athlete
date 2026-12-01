@@ -75,7 +75,8 @@ def printed_totals(items, foods):
 def week_problems(p, week, lib, label="", full_volume=True):
     """Everything checkable about one training week.
 
-    Returns (violations, weekly sets per muscle, weekly frequency per muscle).
+    Returns (violations, weekly sets per muscle, weekly frequency per muscle,
+    weekly sets per region, weekly sets per pattern).
 
     Extracted from run() so that plan["week"] and every entry in
     plan["week_overrides"] are checked by the same code. Before the extraction
@@ -85,7 +86,7 @@ def week_problems(p, week, lib, label="", full_volume=True):
     """
     v = []
     where = f"{label}, " if label else ""
-    sets, freq = {}, {}
+    sets, freq, regions, patterns = {}, {}, {}, {}
     for day, exs in week.items():
         seen = set()
         for e in exs:
@@ -97,6 +98,28 @@ def week_problems(p, week, lib, label="", full_volume=True):
                 sets[s2] = sets.get(s2, 0) + n * 0.5
                 if s2 not in seen:
                     freq[s2] = freq.get(s2, 0) + 1; seen.add(s2)
+            # A muscle a reader names is one bucket. For calves that covers
+            # three muscles trained in different knee positions, and for chest
+            # a part they can see the difference in, so an exercise may declare
+            # which region of it the set lands on.
+            spec = lib.get(e["name"], {})
+            r = spec.get("region")
+            if r:
+                owner = physio.muscle_of_region(r)
+                if owner is None:
+                    v.append(("refusal", f"{where}{e['name']} declares the "
+                                         f"region '{r}', which belongs to no "
+                                         f"muscle this engine knows."))
+                elif owner != m:
+                    v.append(("refusal", f"{where}{day}: {e['name']} is "
+                                         f"assigned to {m} and declares the "
+                                         f"region '{r}', which belongs to "
+                                         f"{owner}."))
+                else:
+                    regions[r] = regions.get(r, 0) + n
+            pat = spec.get("pattern")
+            if pat:
+                patterns[pat] = patterns.get(pat, 0) + n
 
     v += [(k, f"{where}{m}") for k, m in
           coherence.rep_range_problems(week, p["age"])]
@@ -116,8 +139,17 @@ def week_problems(p, week, lib, label="", full_volume=True):
             v.append((level_for("volume_bounds"),
                       f"{where}{m} at {sets[m]:.1f} sets is past the {hi} set "
                       f"ceiling for this training age."))
+        # The lower bound was computed and then never referred to again, so a
+        # muscle at 7 sets against a floor of 10 passed in silence while the
+        # appendix printed the floor to the reader. It reports rather than
+        # blocks: too little volume makes a plan less effective, and unlike the
+        # ceiling it hurts nobody.
         if m in FREQ_EXEMPT and not pri:
             continue
+        if sets[m] < lo and full_volume:
+            v.append((level_for("volume_lower_bound"),
+                      f"{where}{m} at {sets[m]:.1f} sets is under the {lo} set "
+                      f"lower bound, which is where the dose starts to work."))
         if freq[m] < 2 and pri and full_volume:
             v.append((level_for("volume_bounds"),
                       f"{where}{m} is a priority trained {freq[m]}x/week."))
@@ -125,13 +157,45 @@ def week_problems(p, week, lib, label="", full_volume=True):
     # one week of a reduced block -- a deload week is defined as half the sets,
     # so holding it to the priority minimum refused the single case the feature
     # was built for.
+    # What a goal is allowed to name: a muscle the plan trains, or a region of
+    # one. A goal naming neither is refused in run(), so the floor below skips
+    # it rather than complaining twice about the same mistake.
+    nameable = set(sets) | {r for m in sets for r in physio.regions_of(m)}
     if full_volume:
         for pr in goals:
-            if sets.get(pr, 0) < pmin:
+            if pr not in nameable:
+                continue
+            # A goal may name a muscle or a region of one. Whichever it names
+            # is where its sets are counted.
+            got = regions[pr] if pr in regions else sets.get(pr, 0)
+            if got < pmin:
                 v.append((level_for("priority_min_sets"),
-                          f"{where}{pr} is a priority with "
-                          f"{sets.get(pr, 0):.1f} sets/week, under the "
-                          f"{pmin} floor."))
+                          f"{where}{pr} is a priority with {got:.1f} "
+                          f"sets/week, under the {pmin} floor."))
+
+    # Opposing patterns, reported and never enforced. The reader who asked for
+    # this said that building a calf is not only about the calf. The strong
+    # form of that is unsupported and nothing here asserts it; one side of a
+    # joint being ignored is still worth a sentence.
+    # Balance is a property of the week's shape, which a reduced block shares
+    # with the full-volume week it was reduced from. Checking both would say
+    # the same thing twice with a different prefix.
+    for left, right in (physio.BALANCE_PAIRS if full_volume else ()):
+        a = sum(patterns.get(x, 0) for x in left)
+        b = sum(patterns.get(x, 0) for x in right)
+        if a == 0 and b == 0:
+            continue
+        names = ("/".join(left).replace("_", " "), "/".join(right).replace("_", " "))
+        if b == 0 or a == 0:
+            trained, empty = (names[0], names[1]) if b == 0 else (names[1], names[0])
+            v.append((level_for("BALANCE_BAND"),
+                      f"{where}{trained} gets {max(a, b):.0f} sets a week and "
+                      f"{empty} gets none. One side of the joint is not being "
+                      f"trained at all."))
+        elif max(a, b) / min(a, b) > physio.BALANCE_BAND:
+            v.append((level_for("BALANCE_BAND"),
+                      f"{where}{names[0]} {a:.0f} sets against {names[1]} "
+                      f"{b:.0f}, more than {physio.BALANCE_BAND:g} to 1 apart."))
 
     banned = physio.banned_movements(p)
     for day, exs in week.items():
@@ -151,7 +215,7 @@ def week_problems(p, week, lib, label="", full_volume=True):
                       f"{p['minutes']} min budget ({n} sets at "
                       f"{physio.sec_per_set(p)} s, a figure with no source "
                       f"behind it)."))
-    return v, sets, freq
+    return v, sets, freq, regions, patterns
 
 def run(p, plan, foods, lib, acts=None, history=()):
     v = []
@@ -181,10 +245,14 @@ def run(p, plan, foods, lib, acts=None, history=()):
         of, want = g.get("of"), g.get("want")
         if not of:
             continue
-        if want == "size" and of not in muscles:
+        # A size goal may name a muscle or a region of one.
+        known_regions = {r for m in muscles for r in physio.regions_of(m)}
+        if want == "size" and of not in muscles and of not in known_regions:
             v.append(("refusal", f"The goal asks for size in '{of}', which no "
                                  f"exercise in this plan trains. The plan's "
-                                 f"muscles are: {', '.join(sorted(muscles))}."))
+                                 f"muscles are: {', '.join(sorted(muscles))}. "
+                                 f"Its regions are: "
+                                 f"{', '.join(sorted(known_regions)) or 'none'}."))
         elif want == "strength" and of not in lifts:
             v.append(("refusal", f"The goal asks for strength in '{of}', which "
                                  f"this plan does not contain. The plan's "
@@ -208,7 +276,7 @@ def run(p, plan, foods, lib, acts=None, history=()):
     # overrides existed, nothing varied the prescription, so week 1 and week 24
     # printed identically and the document said so rather than implying the
     # reduced weeks had been audited too.
-    wv, sets, freq = week_problems(p, plan["week"], lib)
+    wv, sets, freq, regions, patterns = week_problems(p, plan["week"], lib)
     v += wv
     for kind, week in (plan.get("week_overrides") or {}).items():
         if kind not in blocks.BLOCK_INSTRUCTION:
@@ -217,8 +285,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
                                  f"kinds are: "
                                  f"{', '.join(sorted(blocks.BLOCK_INSTRUCTION))}."))
             continue
-        ov, _, _ = week_problems(p, week, lib, label=f"{kind} week",
-                                 full_volume=False)
+        ov, _, _, _, _ = week_problems(p, week, lib, label=f"{kind} week",
+                                       full_volume=False)
         v += ov
 
     # The volume checks read plan["week"]; the calorie arithmetic reads
@@ -436,7 +504,8 @@ def run(p, plan, foods, lib, acts=None, history=()):
     # prot/carb/fib are not returned: day_totals already carries every one of
     # them per day, and the line that reprinted them said nothing the row above
     # had not already said.
-    return v, dict(sets=sets, freq=freq, kcal=kcal, fat=fat,
+    return v, dict(sets=sets, freq=freq, regions=regions, patterns=patterns,
+                   kcal=kcal, fat=fat,
                    in_deficit=in_deficit,
                    tdee=t_, cal=cal, loss=wk,
                    weekly=weekly, day_totals=day_totals)

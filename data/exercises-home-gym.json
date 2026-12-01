@@ -11,7 +11,8 @@
     "category": [
       "incline DB press",
       "incline machine press"
-    ]
+    ],
+    "region": "upper chest"
   },
   "incline machine press": {
     "pattern": "horizontal_push",
@@ -20,7 +21,8 @@
     "uses": [
       "elbow_extension"
     ],
-    "tolerability": 4
+    "tolerability": 4,
+    "region": "upper chest"
   },
   "flat dumbbell press": {
     "pattern": "horizontal_push",
@@ -29,14 +31,16 @@
     "uses": [
       "elbow_extension"
     ],
-    "tolerability": 4
+    "tolerability": 4,
+    "region": "mid chest"
   },
   "cable fly low to high": {
     "pattern": "horizontal_push",
     "equipment": "cable stack",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "region": "upper chest"
   },
   "leg press": {
     "pattern": "knee_extension",
@@ -131,21 +135,24 @@
     "equipment": "calf machine",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "region": "gastrocnemius"
   },
   "seated calf raise": {
     "pattern": "plantarflexion_bent",
     "equipment": "calf machine",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "region": "soleus"
   },
   "leg press calf press": {
     "pattern": "plantarflexion",
     "equipment": "leg press",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "region": "gastrocnemius"
   },
   "cable curl": {
     "pattern": "elbow_flexion",
@@ -180,28 +187,32 @@
     "equipment": "dumbbells",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "region": "gastrocnemius"
   },
   "calf raise off a step, slow eccentric": {
     "pattern": "plantarflexion",
     "equipment": "",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 4
+    "tolerability": 4,
+    "region": "gastrocnemius"
   },
   "single-leg leg press calf press": {
     "pattern": "plantarflexion",
     "equipment": "leg press",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "region": "gastrocnemius"
   },
   "seated calf raise, dumbbell on the knee": {
     "pattern": "plantarflexion_bent",
     "equipment": "adjustable bench",
     "load_class": "isolation",
     "uses": [],
-    "tolerability": 3
+    "tolerability": 3,
+    "region": "soleus"
   },
   "overhead cable triceps extension": {
     "pattern": "elbow_extension",
@@ -242,6 +253,85 @@
     "pattern": "knee_extension",
     "equipment": "dumbbells",
     "load_class": "heavy",
+    "uses": [],
+    "tolerability": 3
+  },
+  "standing toe raise": {
+    "pattern": "dorsiflexion",
+    "equipment": "",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 3,
+    "region": "tibialis anterior"
+  },
+  "seated toe raise, dumbbell on the foot": {
+    "pattern": "dorsiflexion",
+    "equipment": "adjustable bench",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 3,
+    "region": "tibialis anterior"
+  },
+  "pallof press": {
+    "pattern": "anti_rotation",
+    "equipment": "cable stack",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 4
+  },
+  "side plank": {
+    "pattern": "anti_lateral_flexion",
+    "equipment": "",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 3
+  },
+  "suitcase carry, dumbbell": {
+    "pattern": "anti_lateral_flexion",
+    "equipment": "dumbbells",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 4
+  },
+  "back extension on a bench": {
+    "pattern": "lumbar_extension",
+    "equipment": "adjustable bench",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 3
+  },
+  "bird dog": {
+    "pattern": "anti_extension",
+    "equipment": "",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 4
+  },
+  "half-kneeling hip flexor stretch": {
+    "pattern": "hip_mobility",
+    "equipment": "",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 4
+  },
+  "standing cable hip abduction": {
+    "pattern": "hip_abduction",
+    "equipment": "cable stack",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 4
+  },
+  "cable lateral raise": {
+    "pattern": "lateral_delt",
+    "equipment": "cable stack",
+    "load_class": "isolation",
+    "uses": [],
+    "tolerability": 4
+  },
+  "incline dumbbell lateral raise": {
+    "pattern": "lateral_delt",
+    "equipment": "adjustable bench",
+    "load_class": "isolation",
     "uses": [],
     "tolerability": 3
   }

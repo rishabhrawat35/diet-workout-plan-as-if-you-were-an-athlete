@@ -137,9 +137,17 @@ class TheRegistryCannotFallBehind(unittest.TestCase):
             live |= returns_a_number(path)
         for mod in MODULES:
             live |= {n for n in vars(mod) if not n.startswith("_")}
-        stale = self.known() - live
+        stale = self.known() - live - set(evidence.NOT_A_CODE_NAME)
         self.assertEqual(stale, set(),
             f"sourced or excused but gone from the code: {sorted(stale)}")
+
+    def test_a_key_with_no_code_name_says_why(self):
+        """A registry key is normally the name of the thing holding the number,
+        which is what stops an entry outliving its code. The exceptions are
+        spelled out so the exemption cannot grow quietly."""
+        for key, why in evidence.NOT_A_CODE_NAME.items():
+            self.assertIn(key, evidence.RULES, f"{key} is not a threshold")
+            self.assertTrue(str(why).strip(), f"{key} is excused without a reason")
 
     def test_every_excuse_gives_a_reason(self):
         for key, why in evidence.NOT_A_THRESHOLD.items():

@@ -55,7 +55,10 @@ NOT_DECISIONS = {"missing_context", "require_context",
                  # The error bar on fat_free_mass_kg, which is narrated. It
                  # restates that estimate at both ends and picks no number of
                  # its own.
-                 "fat_free_mass_band"}
+                 "fat_free_mass_band",
+                 # Vocabulary readers. They look a name up in MUSCLE_REGIONS
+                 # and pick no number of their own.
+                 "regions_of", "muscle_of_region"}
 
 NARRATED = {
     "bmr", "activity_factor", "tdee", "cooking_fat_g",

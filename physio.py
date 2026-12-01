@@ -335,6 +335,53 @@ def volume_bounds(p):
     return lo, hi
 
 
+# A muscle a reader names is one bucket, and for two of them that loses the
+# thing they actually asked for. "Calves" covers three muscles with different
+# functions, trained in different knee positions, one of which had no movement
+# in the library at all. "Chest" covers a region a reader can see the difference
+# in. So a muscle may decompose, and a size goal may name a region.
+#
+# Only the muscles anyone has needed split are here. Delts are not, because the
+# patterns already separate them: lateral_delt and rear_delt are distinct
+# patterns and a set is already counted against one of them.
+MUSCLE_REGIONS = {
+    "calves": ("gastrocnemius", "soleus", "tibialis anterior"),
+    "chest": ("upper chest", "mid chest"),
+}
+
+
+def regions_of(muscle):
+    return MUSCLE_REGIONS.get(muscle, ())
+
+
+def muscle_of_region(region):
+    for m, rs in MUSCLE_REGIONS.items():
+        if region in rs:
+            return m
+    return None
+
+
+# Patterns that oppose each other, and how far apart their weekly set counts
+# may drift before it is worth saying out loud.
+#
+# This exists because a reader said that building a calf is not only about the
+# calf, that everything has to move in sync. The strong form of that -- that a
+# muscle will not grow unless its antagonist is trained -- has no support and no
+# rule here asserts it. What is defensible is that a joint with one side trained
+# and the other ignored is worth a sentence, and that ankle dorsiflexion range
+# limits how deep the plantarflexors can be loaded.
+#
+# So this reports and never enforces. The band is deliberately wide: it catches
+# one side being ignored, not a fine ratio, because no source gives a ratio.
+BALANCE_PAIRS = (
+    (("plantarflexion", "plantarflexion_bent"), ("dorsiflexion",)),
+    (("knee_extension",), ("knee_flexion",)),
+    (("horizontal_push",), ("horizontal_pull",)),
+)
+
+BALANCE_BAND = 3.0
+
+
 GOAL_WANTS = ("fat_loss", "size", "strength", "endurance")
 
 # What each goal actually causes. Written here, printed in the document, so a

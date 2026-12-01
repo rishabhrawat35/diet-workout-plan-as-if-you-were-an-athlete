@@ -13,7 +13,8 @@ is not a check, it is a habit.
 Exit 0 clean, 1 if anything disagrees.
 """
 import argparse, re, sys
-import audit, coherence, physio, units, nutrition
+import audit
+import severity, coherence, physio, units, nutrition
 
 FRACTION = {"½": 0.5, "¼": 0.25, "¾": 0.75,
             "⅓": 1 / 3, "⅔": 2 / 3}
@@ -165,8 +166,16 @@ def check(doc, p, plan, foods, lib, acts, ing):
     unsourced = [n for n in used if not nutrition.sources(foods[n], ing)]
     ok(8, "every food names a reference", "; ".join(unsourced))
 
-    # 8 -- the engine found nothing and the document claims nothing
-    ok(9, "no violations", "; ".join(k for k, _ in v))
+    # 9 -- nothing BLOCKING. Advisory lines are a normal result and a document
+    # may ship with them: the audit's own exit code says so, and checkdoc was
+    # still failing any document whose plan raised a flag. That made every
+    # advisory finding look like a defect in the document it was printed in.
+    blocking = [k for k, _ in v if k in severity.BLOCKS]
+    ok(9, "no blocking violations", "; ".join(blocking))
+    advisory = [m for k, m in v if k in severity.ADVISES]
+    if advisory and not blocking:
+        print(f"   note: the plan raises {len(advisory)} advisory finding(s). "
+              f"They do not fail this document. Run audit.py to read them.")
     return bad
 
 

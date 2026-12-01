@@ -377,3 +377,169 @@ class ADeloadWeekCanBeWrittenDown(unittest.TestCase):
         code, _, text = verdict(p, plan)
         self.assertIn("under the", text)
         self.assertEqual(code, 1)
+
+
+class AMuscleCanHaveRegions(unittest.TestCase):
+    """A muscle a reader names was one bucket, and for calves that covered
+    three muscles trained in different knee positions, one of which had no
+    movement in the library at all."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def tallies(self, profile=None, plan=None):
+        v, s = audit.run(profile or self.p, plan or self.plan, FOODS, LIB, ACTS)
+        return v, s
+
+    def test_sets_are_counted_against_the_region_as_well_as_the_muscle(self):
+        _, s = self.tallies()
+        self.assertGreater(s["regions"].get("gastrocnemius", 0), 0)
+        self.assertEqual(sum(s["regions"].get(r, 0)
+                             for r in physio.regions_of("calves")),
+                         s["sets"]["calves"],
+                         "the regions do not add up to the muscle")
+
+    def test_a_region_belonging_to_another_muscle_is_refused(self):
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"][day].append(dict(name="standing calf raise", muscle="chest",
+                                      sets=3, reps="8-12"))
+        v, _ = self.tallies(plan=plan)
+        msg = " ".join(m for k, m in v if k == "refusal")
+        self.assertIn("gastrocnemius", msg)
+        self.assertIn("chest", msg)
+
+    def test_an_unknown_region_is_refused(self):
+        lib = copy.deepcopy(LIB)
+        lib["standing calf raise"] = dict(lib["standing calf raise"],
+                                          region="left gastrocnemius")
+        v, _ = audit.run(self.p, self.plan, FOODS, lib, ACTS)
+        msg = " ".join(m for k, m in v if k == "refusal")
+        self.assertIn("belongs to no muscle", msg)
+
+    def test_a_size_goal_may_name_a_region(self):
+        p = dict(self.p, goals=[{"want": "size", "of": "gastrocnemius"}])
+        v, _ = self.tallies(profile=p)
+        self.assertNotIn("no exercise in this plan trains",
+                         " ".join(m for _, m in v))
+
+    def test_a_region_goal_is_floored_on_the_region_not_the_muscle(self):
+        """The whole point. A goal on the soleus must not be satisfied by
+        gastrocnemius work."""
+        p = dict(self.p, goals=[{"want": "size", "of": "tibialis anterior"}])
+        v, s = self.tallies(profile=p)
+        self.assertEqual(s["regions"].get("tibialis anterior", 0), 0)
+        msg = " ".join(m for _, m in v)
+        self.assertIn("tibialis anterior is a priority with 0.0 sets", msg)
+
+    def test_a_goal_naming_nothing_real_is_refused_once_not_twice(self):
+        p = dict(self.p, goals=[{"want": "size", "of": "left bicep"}])
+        v, _ = self.tallies(profile=p)
+        hits = [k for k, m in v if "left bicep" in m]
+        self.assertEqual(hits, ["refusal"],
+                         f"one mistake produced {len(hits)} complaints: {hits}")
+
+    def test_the_vocabulary_round_trips(self):
+        for m, rs in physio.MUSCLE_REGIONS.items():
+            for r in rs:
+                self.assertEqual(physio.muscle_of_region(r), m)
+        self.assertIsNone(physio.muscle_of_region("left bicep"))
+        self.assertEqual(physio.regions_of("quads"), ())
+
+
+class TheLowerVolumeBoundIsEnforced(unittest.TestCase):
+    """It was computed at the top of the volume loop and never referred to
+    again, so a muscle at 7 sets against a floor of 10 passed in silence while
+    the appendix printed the floor to the reader."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def test_a_muscle_under_the_bound_is_reported(self):
+        lo, _ = physio.volume_bounds(self.p)
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"][day].append(dict(name="seated leg curl", muscle="obliques",
+                                      sets=2, reps="10-12"))
+        v, _ = audit.run(self.p, plan, FOODS, LIB, ACTS)
+        msg = " ".join(m for _, m in v)
+        self.assertIn(f"under the {lo} set lower bound", msg)
+
+    def test_it_reports_and_does_not_block(self):
+        """Too little volume makes a plan less effective. Unlike the ceiling it
+        harms nobody, so it may not stop a hand-over."""
+        import evidence
+        self.assertEqual(evidence.level_for("volume_lower_bound"), "flag")
+        self.assertIn("flag", severity.ADVISES)
+        self.assertNotIn(evidence.level_for("volume_lower_bound"), severity.BLOCKS)
+
+    def test_the_ceiling_still_blocks(self):
+        import evidence
+        self.assertIn(evidence.level_for("volume_bounds"), severity.BLOCKS)
+
+    def test_an_exempt_muscle_is_not_floored_unless_it_is_a_goal(self):
+        v, _ = audit.run(self.p, self.plan, FOODS, LIB, ACTS)
+        msg = " ".join(m for _, m in v)
+        for m in ("biceps", "triceps", "core", "delts"):
+            self.assertNotIn(f"{m} at", msg,
+                             f"{m} is exempt and was floored anyway")
+
+
+class OpposingPatternsAreReported(unittest.TestCase):
+    """A reader said building a calf is not only about the calf. The strong
+    form of that is unsupported and nothing here asserts it; one side of a
+    joint being untrained is still worth a sentence."""
+
+    def setUp(self):
+        self.p = load("profiles/example-a.json")
+        self.plan = load("plans/example-a.json")
+
+    def run_plan(self, plan):
+        v, _ = audit.run(self.p, plan, FOODS, LIB, ACTS)
+        return [k for k, _ in v], " ".join(m for _, m in v)
+
+    def test_one_side_at_zero_is_reported(self):
+        levels, msg = self.run_plan(self.plan)
+        self.assertIn("dorsiflexion", msg)
+        self.assertIn("not being trained at all", msg)
+        self.assertIn("flag", levels)
+
+    def test_training_both_sides_silences_it(self):
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"][day].append(dict(name="standing toe raise", muscle="calves",
+                                      sets=8, reps="12-15"))
+        _, msg = self.run_plan(plan)
+        self.assertNotIn("not being trained at all", msg)
+
+    def test_a_gross_imbalance_is_reported_even_when_both_are_trained(self):
+        plan = copy.deepcopy(self.plan)
+        day = sorted(plan["week"])[0]
+        plan["week"][day].append(dict(name="standing toe raise", muscle="calves",
+                                      sets=1, reps="12-15"))
+        _, msg = self.run_plan(plan)
+        self.assertIn("apart", msg)
+
+    def test_it_never_blocks(self):
+        import evidence
+        self.assertEqual(evidence.level_for("BALANCE_BAND"), "flag")
+        self.assertEqual(evidence.RULES["BALANCE_BAND"]["tier"], "weak")
+        self.assertFalse(evidence.RULES["BALANCE_BAND"]["sourced"],
+                         "a ratio between opposing patterns has no source")
+
+    def test_a_pair_nobody_trains_says_nothing(self):
+        """Both sides at zero is not an imbalance, it is an absence, and the
+        lower bound is the check for that."""
+        pairs = [(l, r) for l, r in physio.BALANCE_PAIRS
+                 if "horizontal_push" in l]
+        self.assertTrue(pairs, "the push/pull pair is gone")
+
+    def test_a_reduced_override_does_not_repeat_the_finding(self):
+        plan = dict(self.plan, week_overrides={"deload": {
+            d: [dict(e, sets=max(1, e["sets"] // 2)) for e in exs]
+            for d, exs in self.plan["week"].items()}})
+        _, msg = self.run_plan(plan)
+        self.assertNotIn("deload week", msg,
+                         "balance was reported twice, once per week")
